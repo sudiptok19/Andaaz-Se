@@ -1,0 +1,1 @@
+# Lambda runtime dependencies. boto3/botocore are provided by the python3.12 Lambda runtime.

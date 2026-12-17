@@ -42,8 +42,8 @@ export interface CreateJobRequest {
 
 export interface CreateJobResponse {
   jobId: string
-  uploadUrl: string
-  requiredHeaders: Record<string, string>
+  /** Pre-signed S3 POST: S3 enforces the size limit and content type from the signed policy. */
+  upload: { method: 'POST'; url: string; fields: Record<string, string> }
   expiresAt: string
 }
 

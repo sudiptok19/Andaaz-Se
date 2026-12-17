@@ -1,0 +1,195 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Andaaz Se — family cooking video to recipe. Phase 2: private video upload,
+  job records and the HTTP API. Processing (Transcribe, Bedrock, Strands) is
+  added in later phases.
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: http://localhost:5173
+    Description: The one browser origin allowed to call the API and upload to S3 (CORS).
+  MaxUploadBytes:
+    Type: Number
+    Default: 314572800 # 300 MB — must match the frontend limit
+  UploadUrlTtlSeconds:
+    Type: Number
+    Default: 900
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 10
+    LoggingConfig:
+      LogFormat: JSON
+      ApplicationLogLevel: INFO
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref AppTable
+        BUCKET_NAME: !Ref VideoBucket
+        MAX_UPLOAD_BYTES: !Ref MaxUploadBytes
+        UPLOAD_URL_TTL_SECONDS: !Ref UploadUrlTtlSeconds
+
+Resources:
+  # ---------------------------------------------------------------- Storage
+  VideoBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Ref AllowedOrigin]
+            AllowedMethods: [POST, GET, HEAD]
+            AllowedHeaders: ["*"]
+            MaxAge: 3000
+      LifecycleConfiguration:
+        Rules:
+          - Id: abort-incomplete-uploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+          - Id: expire-intermediate-artefacts
+            Status: Enabled
+            Prefix: work/
+            ExpirationInDays: 7
+
+  VideoBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref VideoBucket
+      PolicyDocument:
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt VideoBucket.Arn
+              - !Sub "${VideoBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  AppTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: false
+      SSESpecification:
+        SSEEnabled: true
+
+  # -------------------------------------------------------------------- API
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowMethods: [GET, POST, DELETE, OPTIONS]
+        AllowHeaders: [content-type, x-owner-id]
+        MaxAge: 600
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Andaaz Se HTTP API (jobs, uploads, recipes)
+      CodeUri: ../backend/
+      Handler: app.api.handler.lambda_handler
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: AppTableAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt AppTable.Arn
+                - !Sub "${AppTable.Arn}/index/*"
+            - Sid: VideoObjects
+              Effect: Allow
+              Action:
+                - s3:PutObject # needed to sign browser uploads
+                - s3:GetObject # HEAD on upload-complete + signed playback URLs
+                - s3:DeleteObject
+              Resource: !Sub "${VideoBucket.Arn}/*"
+            - Sid: VideoListing
+              Effect: Allow
+              Action: s3:ListBucket # lets HEAD return 404 instead of 403 for missing uploads
+              Resource: !GetAtt VideoBucket.Arn
+      Events:
+        CreateJob:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/api/jobs" }
+        CompleteJob:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/api/jobs/{jobId}/complete" }
+        GetJob:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/api/jobs/{jobId}" }
+        ListRecipes:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/api/recipes" }
+        GetRecipe:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/api/recipes/{recipeId}" }
+        DeleteRecipe:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: DELETE, Path: "/api/recipes/{recipeId}" }
+
+  ApiFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ApiFunction}"
+      RetentionInDays: 14
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the frontend's VITE_API_BASE_URL
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  VideoBucketName:
+    Value: !Ref VideoBucket
+  AppTableName:
+    Value: !Ref AppTable

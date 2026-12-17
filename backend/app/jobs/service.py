@@ -1,0 +1,157 @@
+"""Job creation, upload signing and upload completion."""
+
+import logging
+import secrets
+import time
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from botocore.exceptions import ClientError
+
+from app import config
+from app.api.errors import conflict, not_found
+from app.jobs.model import STAGE_TEXT, job_pk, to_public
+from app.schemas.requests import CreateJobInput
+from app.storage import aws
+
+log = logging.getLogger(__name__)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{secrets.token_hex(12)}"
+
+
+def source_key(job_id: str, extension: str) -> str:
+    return f"uploads/{job_id}/source{extension}"
+
+
+def create_job(owner_id: str, req: CreateJobInput) -> dict[str, Any]:
+    job_id = new_id("job")
+    key = source_key(job_id, req.extension)
+    now = _now()
+
+    item = {
+        "PK": job_pk(job_id),
+        "entityType": "JOB",
+        "jobId": job_id,
+        "ownerId": owner_id,
+        "status": "UPLOAD_PENDING",
+        "stage": STAGE_TEXT["UPLOAD_PENDING"],
+        "createdAt": _iso(now),
+        "updatedAt": _iso(now),
+        "sourceS3Key": key,
+        "fileName": req.file_name,
+        "mimeType": req.mime_type,
+        "fileSize": req.file_size,
+        "language": req.language,
+        "ttl": int(time.time()) + config.PENDING_JOB_TTL_SECONDS,
+    }
+    for attr, value in (("title", req.title), ("cookName", req.cook_name), ("context", req.context)):
+        if value:
+            item[attr] = value
+
+    aws.table().put_item(Item=item, ConditionExpression="attribute_not_exists(PK)")
+
+    # Presigned POST: S3 itself rejects files over the size limit or with a different type.
+    post = aws.s3().generate_presigned_post(
+        Bucket=config.BUCKET_NAME,
+        Key=key,
+        Fields={"Content-Type": req.mime_type},
+        Conditions=[
+            {"Content-Type": req.mime_type},
+            ["content-length-range", 1, config.MAX_UPLOAD_BYTES],
+        ],
+        ExpiresIn=config.UPLOAD_URL_TTL_SECONDS,
+    )
+    log.info("job created", extra={"jobId": job_id, "fileSize": req.file_size, "mimeType": req.mime_type})
+    return {
+        "jobId": job_id,
+        "upload": {"method": "POST", "url": post["url"], "fields": post["fields"]},
+        "expiresAt": _iso(now + timedelta(seconds=config.UPLOAD_URL_TTL_SECONDS)),
+    }
+
+
+def _get_owned_job(owner_id: str, job_id: str) -> dict[str, Any]:
+    item = aws.table().get_item(Key={"PK": job_pk(job_id)}, ConsistentRead=True).get("Item")
+    # Same answer for "missing" and "someone else's" so job IDs can't be probed.
+    if not item or item.get("ownerId") != owner_id:
+        raise not_found("We could not find that recipe job.")
+    return item
+
+
+def get_job(owner_id: str, job_id: str) -> dict[str, Any]:
+    return to_public(_get_owned_job(owner_id, job_id))
+
+
+def _fail_job(job_id: str, code: str, message: str) -> None:
+    aws.table().update_item(
+        Key={"PK": job_pk(job_id)},
+        UpdateExpression="SET #s = :failed, stage = :stage, errorCode = :code, userFacingError = :msg, updatedAt = :now",
+        ConditionExpression="#s = :pending",
+        ExpressionAttributeNames={"#s": "status"},
+        ExpressionAttributeValues={
+            ":failed": "FAILED",
+            ":pending": "UPLOAD_PENDING",
+            ":stage": STAGE_TEXT["FAILED"],
+            ":code": code,
+            ":msg": message,
+            ":now": _iso(_now()),
+        },
+    )
+
+
+def complete_job(owner_id: str, job_id: str) -> dict[str, Any]:
+    """
+    Called by the browser after its upload finishes. The browser's word is not
+    trusted: the object is checked in S3 first. Safe to call repeatedly.
+    """
+    job = _get_owned_job(owner_id, job_id)
+    if job["status"] != "UPLOAD_PENDING":
+        return to_public(job)  # already completed (or failed) — idempotent
+
+    try:
+        head = aws.s3().head_object(Bucket=config.BUCKET_NAME, Key=job["sourceS3Key"])
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+            raise conflict("We haven't received the video yet. Please try the upload again.", "UPLOAD_NOT_FOUND") from None
+        raise
+
+    size = head.get("ContentLength", 0)
+    content_type = head.get("ContentType", "")
+    if size != int(job["fileSize"]) or content_type != job["mimeType"]:
+        log.warning(
+            "upload mismatch",
+            extra={"jobId": job_id, "expectedSize": int(job["fileSize"]), "actualSize": size, "contentType": content_type},
+        )
+        aws.s3().delete_object(Bucket=config.BUCKET_NAME, Key=job["sourceS3Key"])
+        _fail_job(job_id, "UPLOAD_MISMATCH", "The uploaded file didn't match what was expected. Please upload it again.")
+        return get_job(owner_id, job_id)
+
+    try:
+        aws.table().update_item(
+            Key={"PK": job_pk(job_id)},
+            UpdateExpression="SET #s = :queued, stage = :stage, updatedAt = :now REMOVE #ttl",
+            ConditionExpression="#s = :pending",
+            ExpressionAttributeNames={"#s": "status", "#ttl": "ttl"},
+            ExpressionAttributeValues={
+                ":queued": "QUEUED",
+                ":pending": "UPLOAD_PENDING",
+                ":stage": STAGE_TEXT["QUEUED"],
+                ":now": _iso(_now()),
+            },
+        )
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+            raise
+        # A concurrent call won the race; return whatever state it produced.
+    log.info("upload verified, job queued", extra={"jobId": job_id, "fileSize": size})
+    # Phase 3 starts the processing pipeline here.
+    return get_job(owner_id, job_id)

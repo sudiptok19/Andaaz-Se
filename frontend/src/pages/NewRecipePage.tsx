@@ -7,7 +7,7 @@ import { Notice } from '../components/brutalist/Notice'
 import { Tag } from '../components/brutalist/Tag'
 import { ACCEPTED_EXTENSIONS, ACCEPTED_VIDEO_TYPES, LANGUAGES, MAX_DURATION_MIN, MAX_UPLOAD_MB } from '../config'
 import { formatBytes, formatTimestamp } from '../lib/format'
-import { api } from '../services/api'
+import { api, ApiError } from '../services/api'
 
 type Phase =
   | { kind: 'pick' }
@@ -116,7 +116,10 @@ export function NewRecipePage() {
       }
       setPhase({
         kind: 'error',
-        message: 'The upload didn’t go through. Check your connection and try again — your video is still here.',
+        message:
+          err instanceof ApiError && err.status >= 400 && err.status < 500
+            ? err.message
+            : 'The upload didn’t go through. Check your connection and try again — your video is still here.',
       })
     } finally {
       abortRef.current = null

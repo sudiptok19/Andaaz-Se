@@ -1,0 +1,21 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "andaaz-se"
+
+[default.build.parameters]
+template_file = "infrastructure/template.yaml"
+cached = true
+parallel = true
+
+[default.validate.parameters]
+template_file = "infrastructure/template.yaml"
+lint = true
+
+[default.deploy.parameters]
+region = "us-east-1"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
+s3_prefix = "andaaz-se"
+parameter_overrides = "AllowedOrigin=\"http://localhost:5173\""
