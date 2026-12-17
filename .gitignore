@@ -17,3 +17,6 @@ __pycache__/
 .claude/settings.local.json
 .DS_Store
 Thumbs.db
+
+# Local test media
+frontend/public/__*

@@ -1,4 +1,4 @@
-import type { JobStatus, Recipe, RecipeSummary } from '../types/recipe'
+import type { JobStatus, Recipe, RecipeSummary, Transcript } from '../types/recipe'
 import { DEMO_RESULT_ID, SAMPLE_RECIPES } from '../mocks/recipes'
 import { ApiError, type AndaazApi } from './contract'
 
@@ -142,7 +142,14 @@ export const mockApi: AndaazApi = {
     }
     const elapsed = Date.now() - job.queuedAt
     const current = MOCK_TIMELINE.find((t) => elapsed < t.until)
-    if (current) return { ...base, status: current.status, stage: current.stage, recipeId: null }
+    if (current)
+      return {
+        ...base,
+        status: current.status,
+        stage: current.stage,
+        recipeId: null,
+        hasTranscript: current.status === 'ANALYSING_VIDEO' || current.status === 'GENERATING_RECIPE',
+      }
 
     // Finished: materialise a recipe for this job once.
     const recipeId = `rcp_${jobId.slice(4)}`
@@ -159,7 +166,33 @@ export const mockApi: AndaazApi = {
       }
       save(store)
     }
-    return { ...base, status: 'COMPLETED', stage: 'Recipe ready', recipeId }
+    return { ...base, status: 'COMPLETED', stage: 'Recipe ready', recipeId, hasTranscript: true }
+  },
+
+  async getTranscript(jobId) {
+    await delay(200)
+    const template = SAMPLE_RECIPES.find((r) => r.recipeId === DEMO_RESULT_ID)!
+    const segments = template.ingredients
+      .flatMap((i) => i.evidenceRefs.filter((e) => e.type === 'speech'))
+      .sort((a, b) => a.startMs - b.startMs)
+      .map((e, n) => ({
+        eventId: `speech-${String(n + 1).padStart(3, '0')}`,
+        startMs: e.startMs,
+        endMs: e.startMs + 3000,
+        text: e.excerpt,
+        language: 'hi-IN',
+        speaker: 'cook',
+        source: 'transcribe' as const,
+        confidence: 0.9,
+      }))
+    const transcript: Transcript = {
+      jobId,
+      languages: ['hi-IN'],
+      fullText: segments.map((s) => s.text).join(' '),
+      durationMs: 258000,
+      segments,
+    }
+    return transcript
   },
 
   async getRecipe(recipeId) {

@@ -26,7 +26,29 @@ export interface Job {
   error: string | null
   /** The stage that was running when the job failed or stopped. */
   failedStage?: JobStatus | null
+  /** True once speech has been transcribed (GET /api/jobs/{jobId}/transcript). */
+  hasTranscript?: boolean
   title?: string | null
+}
+
+/** One timestamped stretch of speech, in the cook's own words (playbook §4.2). */
+export interface SpeechEvent {
+  eventId: string
+  startMs: number
+  endMs: number
+  text: string
+  language: string
+  speaker: string
+  source: 'transcribe'
+  confidence: number | null
+}
+
+export interface Transcript {
+  jobId: string
+  languages: string[]
+  fullText: string
+  durationMs: number
+  segments: SpeechEvent[]
 }
 
 export interface CreateJobRequest {

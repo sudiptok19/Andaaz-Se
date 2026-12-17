@@ -134,7 +134,12 @@ Resources:
       Description: Andaaz Se HTTP API (jobs, uploads, recipes)
       CodeUri: ../backend/
       Handler: app.api.handler.lambda_handler
+      Environment:
+        Variables:
+          PIPELINE_FUNCTION_NAME: !Ref PipelineFunction
       Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref PipelineFunction
         - Version: "2012-10-17"
           Statement:
             - Sid: AppTableAccess
@@ -160,6 +165,9 @@ Resources:
               Action: s3:ListBucket # lets HEAD return 404 instead of 403 for missing uploads
               Resource: !GetAtt VideoBucket.Arn
       Events:
+        GetTranscript:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/api/jobs/{jobId}/transcript" }
         CreateJob:
           Type: HttpApi
           Properties: { ApiId: !Ref HttpApi, Method: POST, Path: "/api/jobs" }
@@ -183,6 +191,68 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub "/aws/lambda/${ApiFunction}"
+      RetentionInDays: 14
+
+  # --------------------------------------------------------------- Pipeline
+  PipelineFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Andaaz Se processing pipeline (Transcribe start + completion)
+      CodeUri: ../backend/
+      Handler: app.pipeline.handler.lambda_handler
+      Timeout: 60
+      MemorySize: 512
+      Environment:
+        Variables:
+          PIPELINE_LAST_STAGE: TRANSCRIBING # later phases switch on more stages
+      EventInvokeConfig:
+        MaximumRetryAttempts: 1
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: JobRecords
+              Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt AppTable.Arn
+            - Sid: Transcribe
+              Effect: Allow
+              Action: [transcribe:StartTranscriptionJob, transcribe:TagResource]
+              Resource: "*" # job ARNs are not known before the call
+            - Sid: ReadMediaAndOutputs # Transcribe reads the media using the caller's permissions
+              Effect: Allow
+              Action: s3:GetObject
+              Resource:
+                - !Sub "${VideoBucket.Arn}/uploads/*"
+                - !Sub "${VideoBucket.Arn}/work/*"
+                - !Sub "${VideoBucket.Arn}/jobs/*"
+            - Sid: WriteOutputsAndArtefacts # Transcribe writes its output using the caller's permissions
+              Effect: Allow
+              Action: s3:PutObject
+              Resource:
+                - !Sub "${VideoBucket.Arn}/work/*"
+                - !Sub "${VideoBucket.Arn}/jobs/*"
+            - Sid: VideoListing
+              Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt VideoBucket.Arn
+      Events:
+        TranscribeFinished:
+          Type: EventBridgeRule
+          Properties:
+            Pattern:
+              source: [aws.transcribe]
+              detail-type: [Transcribe Job State Change]
+              detail:
+                TranscriptionJobStatus: [COMPLETED, FAILED]
+                TranscriptionJobName: [{ prefix: andaaz- }]
+            RetryPolicy:
+              MaximumRetryAttempts: 3
+              MaximumEventAgeInSeconds: 3600
+
+  PipelineFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${PipelineFunction}"
       RetentionInDays: 14
 
 Outputs:

@@ -40,3 +40,22 @@ ALLOWED_LANGUAGES = {
 MAX_TITLE_LEN = 80
 MAX_COOK_NAME_LEN = 40
 MAX_CONTEXT_LEN = 300
+
+# ---- Phase 3: processing pipeline
+PIPELINE_FUNCTION_NAME = os.environ.get("PIPELINE_FUNCTION_NAME", "")
+TRANSCRIBE_JOB_PREFIX = "andaaz-"
+
+# The last stage switched on. Jobs that finish this stage stop with NEEDS_REVIEW
+# until later phases add the remaining stages.
+PIPELINE_LAST_STAGE = os.environ.get("PIPELINE_LAST_STAGE", "TRANSCRIBING")
+
+
+# S3 layout:  uploads/{jobId}/source.ext   (original video, kept until deleted)
+#             work/{jobId}/...             (raw service output, expires after 7 days)
+#             jobs/{jobId}/...             (normalised artefacts the recipe is built from)
+def transcribe_output_key(job_id: str) -> str:
+    return f"work/{job_id}/transcribe/raw.json"
+
+
+def transcript_key(job_id: str) -> str:
+    return f"jobs/{job_id}/transcript.json"

@@ -10,7 +10,9 @@ from botocore.exceptions import ClientError
 
 from app import config
 from app.api.errors import conflict, not_found
+from app.jobs import state
 from app.jobs.model import STAGE_TEXT, job_pk, to_public
+from app.pipeline.invoke import start_pipeline
 from app.schemas.requests import CreateJobInput
 from app.storage import aws
 
@@ -91,23 +93,6 @@ def get_job(owner_id: str, job_id: str) -> dict[str, Any]:
     return to_public(_get_owned_job(owner_id, job_id))
 
 
-def _fail_job(job_id: str, code: str, message: str) -> None:
-    aws.table().update_item(
-        Key={"PK": job_pk(job_id)},
-        UpdateExpression="SET #s = :failed, stage = :stage, errorCode = :code, userFacingError = :msg, updatedAt = :now",
-        ConditionExpression="#s = :pending",
-        ExpressionAttributeNames={"#s": "status"},
-        ExpressionAttributeValues={
-            ":failed": "FAILED",
-            ":pending": "UPLOAD_PENDING",
-            ":stage": STAGE_TEXT["FAILED"],
-            ":code": code,
-            ":msg": message,
-            ":now": _iso(_now()),
-        },
-    )
-
-
 def complete_job(owner_id: str, job_id: str) -> dict[str, Any]:
     """
     Called by the browser after its upload finishes. The browser's word is not
@@ -132,26 +117,29 @@ def complete_job(owner_id: str, job_id: str) -> dict[str, Any]:
             extra={"jobId": job_id, "expectedSize": int(job["fileSize"]), "actualSize": size, "contentType": content_type},
         )
         aws.s3().delete_object(Bucket=config.BUCKET_NAME, Key=job["sourceS3Key"])
-        _fail_job(job_id, "UPLOAD_MISMATCH", "The uploaded file didn't match what was expected. Please upload it again.")
+        state.fail(
+            job_id, ("UPLOAD_PENDING",), "UPLOAD_MISMATCH", "The uploaded file didn't match what was expected. Please upload it again."
+        )
         return get_job(owner_id, job_id)
 
-    try:
-        aws.table().update_item(
-            Key={"PK": job_pk(job_id)},
-            UpdateExpression="SET #s = :queued, stage = :stage, updatedAt = :now REMOVE #ttl",
-            ConditionExpression="#s = :pending",
-            ExpressionAttributeNames={"#s": "status", "#ttl": "ttl"},
-            ExpressionAttributeValues={
-                ":queued": "QUEUED",
-                ":pending": "UPLOAD_PENDING",
-                ":stage": STAGE_TEXT["QUEUED"],
-                ":now": _iso(_now()),
-            },
-        )
-    except ClientError as e:
-        if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
-            raise
-        # A concurrent call won the race; return whatever state it produced.
-    log.info("upload verified, job queued", extra={"jobId": job_id, "fileSize": size})
-    # Phase 3 starts the processing pipeline here.
+    won = state.transition(job_id, ("UPLOAD_PENDING",), "QUEUED", remove_attrs=("ttl",))
+    if won:
+        log.info("upload verified, job queued", extra={"jobId": job_id, "fileSize": size})
+        try:
+            start_pipeline(job_id)
+        except Exception:
+            log.exception("could not start pipeline", extra={"jobId": job_id})
+            state.fail(job_id, ("QUEUED",), "PIPELINE_START_FAILED", "We couldn't start making the recipe. Please upload the video again.")
+    # If not won, a concurrent call already queued it; return whatever state it produced.
     return get_job(owner_id, job_id)
+
+
+def get_transcript(owner_id: str, job_id: str) -> dict[str, Any]:
+    """What we heard: the normalised speech events for a job (owner only)."""
+    from app.transcription.service import load_transcript
+
+    job = _get_owned_job(owner_id, job_id)
+    transcript = load_transcript(job)
+    if transcript is None:
+        raise not_found("There is no transcript for this job yet.")
+    return transcript

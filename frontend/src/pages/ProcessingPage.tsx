@@ -4,6 +4,7 @@ import { ButtonLink } from '../components/brutalist/Button'
 import { LoadingBlock, Notice } from '../components/brutalist/Notice'
 import { Tag } from '../components/brutalist/Tag'
 import { StageList } from '../components/processing/StageList'
+import { TranscriptPanel } from '../components/processing/TranscriptPanel'
 import { useJobPolling } from '../hooks/useJobPolling'
 import type { JobStatus } from '../types/recipe'
 
@@ -83,6 +84,8 @@ export function ProcessingPage() {
       </div>
 
       <StageList status={job.status} lastActive={job.failedStage ?? lastActive} />
+
+      {job.hasTranscript && !done && <TranscriptPanel jobId={job.jobId} />}
 
       {error && !failed && <Notice>We lost touch with the kitchen for a moment — still trying to reconnect…</Notice>}
 

@@ -55,6 +55,14 @@ def aws_env():
         aws.reset_clients()
 
 
+@pytest.fixture(autouse=True)
+def pipeline_calls(monkeypatch):
+    """Record pipeline starts instead of invoking a real Lambda."""
+    calls: list[str] = []
+    monkeypatch.setattr("app.jobs.service.start_pipeline", calls.append)
+    return calls
+
+
 @pytest.fixture
 def owner() -> str:
     return str(uuid.uuid4())

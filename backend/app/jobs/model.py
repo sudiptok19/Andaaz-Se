@@ -42,5 +42,6 @@ def to_public(item: dict[str, Any]) -> dict[str, Any]:
         "recipeId": item.get("recipeId"),
         "error": item.get("userFacingError") if status in ("FAILED", "NEEDS_REVIEW") else None,
         "failedStage": item.get("failedStage"),
+        "hasTranscript": bool(item.get("transcriptS3Key")),
         "title": item.get("title"),
     }
