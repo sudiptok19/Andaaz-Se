@@ -143,6 +143,8 @@ export interface Step {
   evidenceRefs: string[]
   /** The cook's words around this step, if any. */
   quote?: string
+  /** Ingredients used in this step. */
+  ingredientIds?: string[]
 }
 
 export interface KitchenQuote {

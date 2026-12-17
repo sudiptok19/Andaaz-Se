@@ -54,6 +54,7 @@ export function ProcessingPage() {
   const failed = job.status === 'FAILED'
   const review = job.status === 'NEEDS_REVIEW'
   const done = job.status === 'COMPLETED'
+  const readyForCheck = review && !!job.recipeId
   const waiting = job.status === 'UPLOAD_PENDING' || job.status === 'QUEUED'
   const stageNo = ACTIVE.indexOf(job.status) + 1
 
@@ -65,14 +66,24 @@ export function ProcessingPage() {
           <Pot />
         </div>
         <h1 className="text-display-m md:text-display">
-          {failed ? 'The pot boiled over.' : done ? 'Your recipe is ready!' : 'We’re figuring out the andaaz…'}
+          {failed
+            ? 'The pot boiled over.'
+            : done
+              ? 'Your recipe is ready!'
+              : readyForCheck
+                ? 'Your recipe is ready — with a few questions.'
+                : review
+                  ? 'We need a family check.'
+                  : 'We’re figuring out the andaaz…'}
         </h1>
         <p className="text-ink-muted md:text-[18px]">
           {failed
             ? 'Something went wrong while making this recipe.'
             : done
               ? 'Opening it now…'
-              : 'Good things take a little time. You can leave this page — the recipe will be in your cookbook when it’s done.'}
+              : review
+                ? 'Some things were unclear, so we kept the cook’s words and marked what needs a look.'
+                : 'Good things take a little time. You can leave this page — the recipe will be in your cookbook when it’s done.'}
         </p>
       </section>
 

@@ -240,6 +240,12 @@ class TestSchema:
 
 @pytest.mark.usefixtures("aws_env")
 class TestEstimateStep:
+    @pytest.fixture(autouse=True)
+    def _stop_after_estimates(self, monkeypatch):
+        from app import config
+
+        monkeypatch.setattr(config, "PIPELINE_LAST_STAGE", "ESTIMATE")
+
     def test_reconcile_then_estimate(self, call, owner, fake_extract_with_context):
         from app.pipeline import handler as pipeline
 

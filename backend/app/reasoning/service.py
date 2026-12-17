@@ -21,6 +21,7 @@ from app import config
 from app.estimation import service as estimation
 from app.jobs import state
 from app.jobs.model import job_pk
+from app.pipeline import invoke
 from app.reasoning import agent
 from app.reasoning.align import align_events
 from app.storage import aws
@@ -143,7 +144,10 @@ def reconcile(job_id: str) -> None:
             job_id,
             f"We found {summary['ingredients']} ingredients: " + ", ".join(parts) + ". Recipe writing is not switched on yet.",
         )
-    # Phase 7 (recipe) continues from here.
+        return
+
+    # Phase 7: the recipe writer gets its own invocation (another agent call, full time budget).
+    invoke.continue_pipeline(job_id, "write_recipe")
 
 
 def load_reconciled(job: dict[str, Any]) -> dict[str, Any] | None:

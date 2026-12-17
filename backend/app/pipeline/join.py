@@ -12,7 +12,7 @@ import logging
 
 from app import config
 from app.jobs import state
-from app.pipeline.invoke import continue_pipeline
+from app.pipeline import invoke
 
 log = logging.getLogger(__name__)
 
@@ -46,4 +46,4 @@ def try_advance(job_id: str) -> None:
         won = state.transition(job_id, ("ANALYSING_VIDEO",), "GENERATING_RECIPE", set_attrs={"speechOnly": speech_only})
         if won:
             # Reconciliation gets its own invocation (and full time budget), whichever branch got here last.
-            continue_pipeline(job_id, "reconcile")
+            invoke.continue_pipeline(job_id, "reconcile")

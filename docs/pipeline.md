@@ -1,4 +1,4 @@
-# Processing pipeline (Phases 3–6)
+# Processing pipeline (Phases 3–7)
 
 ```
 browser ──POST /complete──▶ ApiFunction ──(verified upload, QUEUED)──┬─▶ PipelineFunction {"action":"start"}
@@ -22,7 +22,12 @@ reconcile (Phase 5):
 
 estimate (Phase 6, same invocation, no model):
   family-note calibration + quantity rules + verified density ranges
-  → honesty schema → jobs/{id}/estimates.json → NEEDS_REVIEW until Phase 7 (PIPELINE_LAST_STAGE=ESTIMATE)
+  → honesty schema → jobs/{id}/estimates.json, then self-invoke {"action":"write_recipe"}
+
+write_recipe (Phase 7):
+  Strands writer drafts steps citing evidence ids → validated (times from citations, no amounts in steps)
+  → fallback: steps from the timeline if the writer fails twice
+  → RECIPE#rcp_… saved (idempotent) → job COMPLETED, or NEEDS_REVIEW with the recipe attached
 ```
 
 ## Rules the code enforces
@@ -95,6 +100,21 @@ Deterministic, in `app/estimation/`. What produces a number:
   handful without calibration, a high-confidence estimate, an amount on a video-only or not-estimated item, or an
   estimate with no stated assumptions.
 
+## Recipe writing (Phase 7)
+
+- **The writer only words things.** Each step must cite transcript lines, ingredients or video actions that exist.
+  Step times are computed from those citations, never taken from the model. Steps that state amounts ("200 g",
+  "two handfuls", "a pinch") are rejected: amounts belong in the ingredient list. Quotes must be verbatim. One
+  correction round, then **fallback steps** drafted from the timeline, and the recipe is marked for review.
+- **Title, cook and servings come from the family**, never the model, except a suggested title when none was given.
+  Servings are read only from the family note ("Serves four").
+- **Saved once.** Recipe ids derive from job ids (`rcp_<same hex>`) and the write is conditional, so retries never
+  duplicate a recipe.
+- **COMPLETED vs NEEDS_REVIEW:** a recipe is flagged when speech and video disagree, an amount needs checking, the
+  steps came from the fallback, or steps were dropped. The reasons are stored and shown.
+- **Demo data matches the real estimator** (`frontend/src/mocks/recipes.ts`): no grams from a handful, a pour or
+  an unknown spoon; household utensils only via a family note.
+
 ## Model and formats
 
 - Model: `us.amazon.nova-2-lite-v1:0` (template parameter `VideoModelId`). In us-east-1 Nova 2 Lite is offered
@@ -132,6 +152,16 @@ npm --prefix frontend run dev -- --mode demo --port 5174
 ```
 
 The app runs on sample data, including the "What we heard" and "What we saw" panels.
+
+## Checks run (Phase 7)
+
+- `pytest`: 175 passed (20 new), including the **whole pipeline from upload to a recipe read through the API**
+  with stand-ins for Transcribe, Nova and both agents, and a real Strands run of the writer on a stubbed client.
+- Frontend `tsc -b`, `oxlint`, `vite build`: clean. Demo mode at 375 px: the recipe page shows the corrected amounts.
+- **Live on AWS** (synthetic job, deleted afterwards): the writer was refused by Bedrock, fell back to timeline steps,
+  saved the recipe and finished the job as NEEDS_REVIEW. The live API returned it with a signed video link, listed
+  it, refused a stranger (404), and a duplicate run created nothing. The AWS-connected app rendered it at 375 px.
+  This run found a missing `dynamodb:PutItem` permission on the pipeline role, now fixed.
 
 ## Checks run (Phase 6)
 

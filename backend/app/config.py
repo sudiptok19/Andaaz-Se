@@ -48,7 +48,7 @@ TRANSCRIBE_JOB_PREFIX = "andaaz-"
 
 # The last stage switched on. Jobs that finish this stage stop with NEEDS_REVIEW
 # until later phases add the remaining stages.
-PIPELINE_LAST_STAGE = os.environ.get("PIPELINE_LAST_STAGE", "ESTIMATE")
+PIPELINE_LAST_STAGE = os.environ.get("PIPELINE_LAST_STAGE", "RECIPE")
 
 
 # S3 layout:  uploads/{jobId}/source.ext   (original video, kept until deleted)

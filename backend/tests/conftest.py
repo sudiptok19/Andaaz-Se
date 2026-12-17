@@ -67,7 +67,7 @@ def pipeline_calls(monkeypatch):
 def continued(monkeypatch):
     """Record the pipeline handing itself the next step instead of invoking a real Lambda."""
     calls: list[tuple[str, str]] = []
-    monkeypatch.setattr("app.pipeline.join.continue_pipeline", lambda job_id, action: calls.append((job_id, action)))
+    monkeypatch.setattr("app.pipeline.invoke.continue_pipeline", lambda job_id, action: calls.append((job_id, action)))
     return calls
 
 

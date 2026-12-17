@@ -380,6 +380,10 @@ def fake_extract(monkeypatch):
 
 @pytest.mark.usefixtures("aws_env")
 class TestReconcileStep:
+    @pytest.fixture(autouse=True)
+    def _stop_after_reconcile(self, monkeypatch):
+        monkeypatch.setattr(config, "PIPELINE_LAST_STAGE", "RECONCILE")
+
     def test_join_hands_off_to_reconcile_once(self, call, owner, continued, monkeypatch):
         from app.jobs import state
         from app.pipeline import join

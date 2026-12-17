@@ -225,7 +225,7 @@ Resources:
       Layers: [!Ref PipelineDepsLayer]
       Environment:
         Variables:
-          PIPELINE_LAST_STAGE: ESTIMATE # Phase 7 switches on recipe writing
+          PIPELINE_LAST_STAGE: RECIPE # the full pipeline: jobs end COMPLETED or NEEDS_REVIEW with a recipe
           BEDROCK_VIDEO_MODEL_ID: !Ref VideoModelId
           REASONING_MODEL_ID: !Ref ReasoningModelId
       EventInvokeConfig:
@@ -235,7 +235,7 @@ Resources:
           Statement:
             - Sid: JobRecords
               Effect: Allow
-              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:PutItem] # PutItem: the finished recipe record
               Resource: !GetAtt AppTable.Arn
             - Sid: NovaVideo # Converse on Amazon Nova only, directly or via cross-region inference profiles
               Effect: Allow

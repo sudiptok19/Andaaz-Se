@@ -1,9 +1,10 @@
 import type { Recipe } from '../types/recipe'
 
 /**
- * Sample recipes for Phase 1 (no backend yet). They deliberately cover every
- * quantity status — stated, estimated, not_estimated and conflicted — so the UI
- * can be checked against the playbook's honesty rules.
+ * Sample recipes for demo mode (no AWS). They cover every quantity status and are written
+ * exactly as the real estimator (backend/app/estimation) would produce them: no grams from a
+ * handful, a pour or an unknown spoon; household utensils only via a family note; estimates
+ * never high confidence.
  */
 export const SAMPLE_RECIPES: Recipe[] = [
   {
@@ -41,54 +42,52 @@ export const SAMPLE_RECIPES: Recipe[] = [
         canonicalName: 'basmati rice',
         displayName: 'Basmati rice',
         originalExpression: 'do mutthi chawal',
-        quantityStatus: 'estimated',
-        minQuantity: 160,
-        maxQuantity: 240,
-        unit: 'g',
-        confidence: 'medium',
-        method: 'visual_volume_plus_density',
+        quantityStatus: 'not_estimated',
+        minQuantity: null,
+        maxQuantity: null,
+        unit: null,
+        confidence: null,
+        method: 'none',
         evidenceRefs: [
           { type: 'speech', ref: 'speech-011', startMs: 158000, excerpt: 'Do mutthi chawal daal do' },
           { type: 'video', ref: 'visual-014', startMs: 158400, excerpt: 'Two hand transfers of rice into the pot; second partly hidden by steam' },
         ],
-        assumptions: [
-          'Volume judged from two visible hand transfers; the second was partly hidden',
-          'Bulk density range for uncooked basmati used, not a fixed number',
-          'Hand size is unknown, so the range is wide',
-        ],
-        userFacingNote: 'Approximate — the original phrase is kept.',
+        assumptions: ["video shows: two hand transfers, the second partly hidden by steam (a camera can't weigh food)"],
+        userFacingNote:
+          "A handful is different for every cook, so we kept the cook's words. Tell us roughly how much this cook's handful holds to get an estimate.",
       },
       {
         ingredientId: 'ing_3',
         canonicalName: 'mustard oil',
         displayName: 'Mustard oil',
         originalExpression: 'thoda sa tel',
-        quantityStatus: 'estimated',
-        minQuantity: 20,
-        maxQuantity: 45,
-        unit: 'ml',
-        confidence: 'low',
-        method: 'visual_pour_duration',
+        quantityStatus: 'not_estimated',
+        minQuantity: null,
+        maxQuantity: null,
+        unit: null,
+        confidence: null,
+        method: 'none',
         evidenceRefs: [
           { type: 'speech', ref: 'speech-002', startMs: 41000, excerpt: 'Thoda sa tel garam karo' },
           { type: 'video', ref: 'visual-003', startMs: 42000, excerpt: 'Oil poured from a bottle for about two seconds' },
         ],
-        assumptions: ['Estimated from pour length and bottle neck; pour rate varies a lot'],
-        userFacingNote: 'Rough guide only.',
+        assumptions: ["video shows: a short pour from a bottle (a camera can't weigh food)"],
+        userFacingNote: 'Kept as the cook said it.',
       },
       {
         ingredientId: 'ing_4',
         canonicalName: 'ginger garlic paste',
         displayName: 'Ginger-garlic paste',
         originalExpression: 'ek bada chammach',
-        quantityStatus: 'estimated',
-        minQuantity: 15,
-        maxQuantity: 30,
-        unit: 'g',
-        confidence: 'low',
-        method: 'household_utensil_hint',
+        quantityStatus: 'not_estimated',
+        minQuantity: null,
+        maxQuantity: null,
+        unit: null,
+        confidence: null,
+        method: 'none',
         evidenceRefs: [{ type: 'speech', ref: 'speech-005', startMs: 92000, excerpt: 'Ek bada chammach adrak-lehsun' }],
-        assumptions: ['"Big spoon" is a household spoon of unknown size — a weak clue, not a standard tablespoon'],
+        assumptions: [],
+        userFacingNote: 'The size of this spoon is unknown. Tell us how much it holds to get an estimate.',
       },
       {
         ingredientId: 'ing_5',
@@ -213,16 +212,20 @@ export const SAMPLE_RECIPES: Recipe[] = [
         displayName: 'Atta (whole wheat flour)',
         originalExpression: 'do katori atta',
         quantityStatus: 'estimated',
-        minQuantity: 220,
+        minQuantity: 300,
         maxQuantity: 300,
-        unit: 'g',
+        unit: 'ml',
         confidence: 'medium',
-        method: 'visual_volume_plus_density',
+        method: 'family_calibration',
         evidenceRefs: [
           { type: 'speech', ref: 'speech-003', startMs: 30000, excerpt: 'Do katori atta' },
           { type: 'video', ref: 'visual-002', startMs: 31000, excerpt: 'Steel katori filled level, emptied twice into a parat' },
         ],
-        assumptions: ['Katori volume judged against the parat rim', 'Bulk density range for atta; packing varies'],
+        assumptions: [
+          'based on the family\'s note: "Our steel katori holds 150 ml"',
+          'no verified weight-per-volume figure for whole wheat flour, so this is shown by volume',
+        ],
+        userFacingNote: 'Approximate; the original phrase is kept.',
       },
       {
         ingredientId: 'ing_3',
@@ -280,16 +283,20 @@ export const SAMPLE_RECIPES: Recipe[] = [
         displayName: 'Toor dal',
         originalExpression: 'ek cup dal',
         quantityStatus: 'estimated',
-        minQuantity: 170,
-        maxQuantity: 200,
-        unit: 'g',
-        confidence: 'high',
-        method: 'stated_measure_plus_density',
+        minQuantity: 230,
+        maxQuantity: 250,
+        unit: 'ml',
+        confidence: 'medium',
+        method: 'measuring_cup_volume',
         evidenceRefs: [
           { type: 'speech', ref: 'speech-001', startMs: 9000, excerpt: 'Ek cup dal, ei mapar cup ta' },
           { type: 'video', ref: 'visual-001', startMs: 9500, excerpt: 'A 240 ml measuring cup filled level with dal' },
         ],
-        assumptions: ['Measuring cup capacity read from the cup marking', 'Bulk density range for toor dal'],
+        assumptions: [
+          'measuring cup size not stated: US (236.6 ml) or metric (250 ml)',
+          'no verified weight-per-volume figure for toor dal, so this is shown by volume',
+        ],
+        userFacingNote: 'Approximate; the original phrase is kept.',
       },
       {
         ingredientId: 'ing_2',
