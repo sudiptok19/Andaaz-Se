@@ -18,4 +18,4 @@ capabilities = "CAPABILITY_IAM"
 resolve_s3 = true
 confirm_changeset = true
 s3_prefix = "andaaz-se"
-parameter_overrides = "AllowedOrigin=\"http://localhost:5173\""
+parameter_overrides = "AllowedOrigin=\"http://localhost:5173,https://preview-jbcl--andaaz-se.amplify.app\""

@@ -9,6 +9,7 @@ flowchart TB
   subgraph Browser["Phone browser (React PWA)"]
     UI["Record · Processing · Recipe · Cookbook"]
   end
+  AMP["AWS Amplify Hosting<br/>static site, HTTPS, managed firewall"] -.->|"serves the app"| UI
 
   subgraph AWS["AWS account (one SAM stack)"]
     APIGW["API Gateway HTTP API<br/>CORS + throttling"]
@@ -153,6 +154,8 @@ it still fails, the job takes a safe fallback (speech-only, timeline steps) or f
   - the API can touch only this table and this bucket;
   - the pipeline can call `bedrock:InvokeModel` only on Amazon Nova models and invoke only itself;
   - the pipeline can tag only `uploads/*` objects.
+- **CORS.** The API and the bucket accept browser requests only from the origins in the `AllowedOrigin`
+  parameter: the Amplify site and the local dev server.
 - **Input limits.** 300 MB and 10 minutes per video, an allow-list of types and languages, ID formats
   checked, and an API throttle of 10 requests per second (burst 20).
 - **Logs.** Structured JSON with ids and counts, never transcript text, family notes, owner ids or signed
@@ -161,7 +164,7 @@ it still fails, the job takes a safe fallback (speech-only, timeline steps) or f
 
 ## Cost at hackathon scale
 
-Everything is pay-per-use and nothing runs idle except the 5-minute sweeper (≈ 8,600 small Lambda runs a
+The web app is on Amplify's Basic plan ($0 a month, never billed). The rest is pay-per-use, and nothing runs idle except the 5-minute sweeper (≈ 8,600 small Lambda runs a
 month, inside the free tier). Per 5-minute video, the main costs are Transcribe (per second of audio) and
 Nova 2 Lite tokens for the video and the two agents: cents, not dollars. The S3 and DynamoDB costs are
 negligible.

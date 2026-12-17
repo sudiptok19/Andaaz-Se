@@ -40,6 +40,7 @@ The whole backend is one AWS SAM stack:
   **Strands Agents** (AWS's open-source agent SDK). One extracts ingredient mentions, the other writes the
   steps, both with schema-validated structured output.
 - **Amazon DynamoDB**: job states, saved recipes, and a sparse index of jobs in progress.
+- **AWS Amplify Hosting**: serves the web app over HTTPS.
 - **Amazon EventBridge**: Transcribe completion events, plus a 5-minute sweeper that retries or cleanly fails
   stuck jobs.
 
@@ -69,4 +70,4 @@ comes from the real estimator.
 - **Google Stitch**: first drafts of the UI screens, rebuilt by hand in React and Tailwind.
 - In the product itself: Amazon Nova 2 Lite on Amazon Bedrock, through Strands Agents.
 
-Repository: `<GitHub URL>` · Demo video: `<YouTube URL>`
+Live app: https://preview-jbcl--andaaz-se.amplify.app · Repository: `<GitHub URL>` · Demo video: `<YouTube URL>`

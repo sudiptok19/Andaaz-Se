@@ -9,6 +9,8 @@ exactly as spoken.
 
 Built for the WeMakeDevs × AWS **Winter Hacks** (Dec 17–20, 2026).
 
+**Live app:** https://preview-jbcl--andaaz-se.amplify.app (open it on a phone)
+
 <!-- STATUS: update this block if AWS enables Transcribe and Bedrock on the account -->
 > **Status (Dec 17, 2026).** The full stack is deployed on AWS and tested live up to the AI calls. Amazon
 > Transcribe and Amazon Bedrock are still refused at the account level (`SubscriptionRequiredException`,
@@ -65,6 +67,7 @@ Built for the WeMakeDevs × AWS **Winter Hacks** (Dec 17–20, 2026).
 
 ```mermaid
 flowchart LR
+  AMP["AWS Amplify Hosting<br/>static site"] -.->|serves the app| Phone
   Phone["Phone browser<br/>React PWA"] -->|"HTTPS: API Gateway HTTP API"| API["API Lambda"]
   Phone -->|"presigned POST (15 min)"| S3[("S3, private<br/>videos + artefacts")]
   API --> DDB[("DynamoDB<br/>jobs + recipes")]
@@ -93,7 +96,8 @@ Pipeline rules and estimation details: [docs/pipeline.md](docs/pipeline.md).
 | **Amazon Bedrock — Amazon Nova 2 Lite** | Video understanding (straight from S3) and the reasoning agents |
 | **Strands Agents** (AWS open source) | Mention extraction and step writing, with structured output and tools |
 | **Amazon EventBridge** | Transcribe completion events; the 5-minute sweeper schedule |
-| **AWS SAM** | One template for the whole stack |
+| **AWS Amplify Hosting** | Serves the built web app over HTTPS, with its managed firewall |
+| **AWS SAM** | One template for the backend stack |
 | **Amazon CloudWatch** | Structured JSON logs, 14-day retention |
 
 ## Repository
@@ -144,8 +148,20 @@ sam deploy --guided
 ```
 
 Then copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_API_BASE_URL` to the stack's `ApiUrl`
-output, and run `npm run dev`. The API allows the origin in the `AllowedOrigin` parameter
-(default `http://localhost:5173`).
+output, and run `npm run dev`. The API and the bucket accept only the origins listed in the `AllowedOrigin`
+parameter (comma-separated; default `http://localhost:5173`).
+
+### 4. Host the web app on AWS Amplify
+
+From `frontend/` (the app is defined in `frontend/amplify.jsonc`, with the single-page-app fallback on):
+
+```powershell
+npm run build                            # bakes VITE_API_BASE_URL from .env.local into dist/
+aws amplifygen3 deploy --prebuilt        # deploys dist/ to the preview environment and prints its URL
+```
+
+Add the printed URL to `AllowedOrigin` (in `samconfig.toml`) and run `sam deploy` again, or the browser
+can't call the API or upload. The Amplify Basic plan is $0 a month.
 
 Optional sample recipe, for a demo before the AI services are on:
 
