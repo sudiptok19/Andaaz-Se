@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+/*
+ * Andaaz Se — Neo-Brutalist design tokens.
+ * Source: andaaz_se_design_system.md (Stitch export) + implementation playbook §2.
+ */
+@theme {
+  --color-surface: #f6e8cc; /* cream canvas */
+  --color-surface-container: #fff7e8; /* cards, inputs */
+  --color-surface-bright: #ffffff; /* recipe sheets, tables */
+  --color-primary: #ff6b35; /* primary actions only */
+  --color-highlight: #f7d928; /* stickers, medium confidence */
+  --color-sage: #a8c686; /* completed, high confidence */
+  --color-ink: #171717; /* text, borders, shadows */
+  --color-ink-muted: #4a453e; /* secondary text (AA on cream) */
+  --color-error: #ba1a1a;
+
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, monospace;
+
+  --text-display: 56px;
+  --text-display--line-height: 60px;
+  --text-display--letter-spacing: -1.5px;
+  --text-display-m: 32px;
+  --text-display-m--line-height: 36px;
+  --text-display-m--letter-spacing: -0.75px;
+  --text-headline: 40px;
+  --text-headline--line-height: 44px;
+  --text-headline--letter-spacing: -1px;
+  --text-headline-m: 28px;
+  --text-headline-m--line-height: 32px;
+  --text-headline-m--letter-spacing: -0.5px;
+  --text-title-lg: 22px;
+  --text-title-lg--line-height: 28px;
+  --text-title-lg--letter-spacing: -0.25px;
+  --text-title: 18px;
+  --text-title--line-height: 24px;
+  --text-title--letter-spacing: -0.15px;
+  --text-label: 12px;
+  --text-label--line-height: 16px;
+  --text-label--letter-spacing: 0.75px;
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.75px;
+
+  --shadow-brutal-sm: 2px 2px 0 0 #171717;
+  --shadow-brutal: 4px 4px 0 0 #171717;
+  --shadow-brutal-lg: 6px 6px 0 0 #171717;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 24px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+  dialog::backdrop {
+    background: rgb(23 23 23 / 0.55);
+  }
+}
+
+@layer components {
+  /* Tactile "stamp" press: lifts on hover, presses into its shadow on active. */
+  .brutal-press {
+    box-shadow: var(--shadow-brutal);
+    transition:
+      transform 100ms ease-out,
+      box-shadow 100ms ease-out;
+  }
+  .brutal-press:hover:not(:disabled) {
+    transform: translate(-2px, -2px);
+    box-shadow: var(--shadow-brutal-lg);
+  }
+  .brutal-press:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: var(--shadow-brutal-sm);
+  }
+  .brutal-press:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brutal-press,
+  .brutal-press:hover,
+  .brutal-press:active {
+    transition: none;
+    transform: none;
+  }
+}

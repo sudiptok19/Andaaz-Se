@@ -1,0 +1,18 @@
+# Secrets — never commit AWS keys or env files
+.env
+.env.*
+!.env.example
+*.pem
+.aws/
+
+# Dependencies and builds
+node_modules/
+dist/
+.aws-sam/
+__pycache__/
+.venv/
+
+# Local tool settings
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
