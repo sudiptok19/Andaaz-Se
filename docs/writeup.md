@@ -70,4 +70,4 @@ comes from the real estimator.
 - **Google Stitch**: first drafts of the UI screens, rebuilt by hand in React and Tailwind.
 - In the product itself: Amazon Nova 2 Lite on Amazon Bedrock, through Strands Agents.
 
-Live app: https://preview-jbcl--andaaz-se.amplify.app · Repository: `<GitHub URL>` · Demo video: `<YouTube URL>`
+Live app: https://andaaz-se.amplify.app · Repository: https://github.com/sudiptok19/Andaaz-Se · Demo video: `<YouTube URL>`

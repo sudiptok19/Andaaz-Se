@@ -9,7 +9,7 @@ exactly as spoken.
 
 Built for the WeMakeDevs × AWS **Winter Hacks** (Dec 17–20, 2026).
 
-**Live app:** https://preview-jbcl--andaaz-se.amplify.app (open it on a phone)
+**Live app:** https://andaaz-se.amplify.app (open it on a phone)
 
 <!-- STATUS: update this block if AWS enables Transcribe and Bedrock on the account -->
 > **Status (Dec 17, 2026).** The full stack is deployed on AWS and tested live up to the AI calls. Amazon
@@ -158,6 +158,7 @@ From `frontend/` (the app is defined in `frontend/amplify.jsonc`, with the singl
 ```powershell
 npm run build                            # bakes VITE_API_BASE_URL from .env.local into dist/
 aws amplifygen3 deploy --prebuilt        # deploys dist/ to the preview environment and prints its URL
+aws amplifygen3 deploy --prebuilt -e production   # the public site, once preview looks right
 ```
 
 Add the printed URL to `AllowedOrigin` (in `samconfig.toml`) and run `sam deploy` again, or the browser
