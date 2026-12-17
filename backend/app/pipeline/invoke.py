@@ -20,3 +20,16 @@ def start_pipeline(job_id: str) -> None:
             Payload=json.dumps({"action": action, "jobId": job_id}).encode(),
         )
     log.info("pipeline invoked", extra={"jobId": job_id})
+
+
+def continue_pipeline(job_id: str, action: str) -> None:
+    """The pipeline hands itself the next step as a fresh async invocation."""
+    import os
+
+    name = os.environ.get("AWS_LAMBDA_FUNCTION_NAME") or config.PIPELINE_FUNCTION_NAME
+    boto3.client("lambda", region_name=config.AWS_REGION).invoke(
+        FunctionName=name,
+        InvocationType="Event",
+        Payload=json.dumps({"action": action, "jobId": job_id}).encode(),
+    )
+    log.info("pipeline continued", extra={"jobId": job_id, "action": action})

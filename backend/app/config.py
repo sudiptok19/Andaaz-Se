@@ -48,7 +48,7 @@ TRANSCRIBE_JOB_PREFIX = "andaaz-"
 
 # The last stage switched on. Jobs that finish this stage stop with NEEDS_REVIEW
 # until later phases add the remaining stages.
-PIPELINE_LAST_STAGE = os.environ.get("PIPELINE_LAST_STAGE", "ANALYSING_VIDEO")
+PIPELINE_LAST_STAGE = os.environ.get("PIPELINE_LAST_STAGE", "RECONCILE")
 
 
 # S3 layout:  uploads/{jobId}/source.ext   (original video, kept until deleted)
@@ -75,3 +75,14 @@ MAX_OBSERVATIONS = 40
 
 def visual_key(job_id: str) -> str:
     return f"jobs/{job_id}/visual.json"
+
+
+# ---- Phase 5: reconciliation (Strands agent on Bedrock)
+REASONING_MODEL_ID = os.environ.get("REASONING_MODEL_ID", "us.amazon.nova-2-lite-v1:0")
+REASONING_CALL_TIMEOUT_SECONDS = 60  # text-only calls on a short transcript
+REASONING_TOKEN_BUDGET = 60_000  # hard cap per reconciliation, across both attempts' turns
+PIPELINE_TIMEOUT_SECONDS = 300  # = the pipeline Lambda timeout; older claims are treated as abandoned
+
+
+def reconciled_key(job_id: str) -> str:
+    return f"jobs/{job_id}/reconciled.json"

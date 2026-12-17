@@ -63,6 +63,14 @@ def pipeline_calls(monkeypatch):
     return calls
 
 
+@pytest.fixture(autouse=True)
+def continued(monkeypatch):
+    """Record the pipeline handing itself the next step instead of invoking a real Lambda."""
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr("app.pipeline.join.continue_pipeline", lambda job_id, action: calls.append((job_id, action)))
+    return calls
+
+
 @pytest.fixture
 def owner() -> str:
     return str(uuid.uuid4())

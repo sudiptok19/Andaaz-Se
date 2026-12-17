@@ -56,10 +56,14 @@ py -3.12 -m venv .venv
 From the repository root:
 
 ```powershell
+.\scripts\build-layer.ps1   # Phase 5+: Strands dependency layer for Linux arm64
 sam validate --lint
 sam build
 sam deploy
 ```
+
+The layer script needs `uv` in `.venv-tools` (`.venv-tools\Scripts\python -m pip install uv`). SAM's own
+dependency resolver cannot be used on Windows: it resolves for the build machine and pulls in `pywin32`.
 
 `sam deploy` shows the change set and asks before creating anything. Copy the **ApiUrl** output.
 

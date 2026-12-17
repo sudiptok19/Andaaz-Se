@@ -1,0 +1,4 @@
+# Pipeline Lambda dependencies, shipped as a layer (see scripts/build-layer.ps1).
+# Not named requirements.txt on purpose: SAM's own resolver runs on the build machine's OS and
+# fails on Windows (mcp -> pywin32), so the layer is resolved for Linux arm64 with uv instead.
+strands-agents==1.70.0

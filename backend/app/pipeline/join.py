@@ -12,6 +12,7 @@ import logging
 
 from app import config
 from app.jobs import state
+from app.pipeline.invoke import continue_pipeline
 
 log = logging.getLogger(__name__)
 
@@ -42,4 +43,7 @@ def try_advance(job_id: str) -> None:
             set_attrs={"userFacingError": message + " Recipe writing is not switched on yet.", "speechOnly": speech_only},
         )
     else:
-        state.transition(job_id, ("ANALYSING_VIDEO",), "GENERATING_RECIPE", set_attrs={"speechOnly": speech_only})
+        won = state.transition(job_id, ("ANALYSING_VIDEO",), "GENERATING_RECIPE", set_attrs={"speechOnly": speech_only})
+        if won:
+            # Reconciliation gets its own invocation (and full time budget), whichever branch got here last.
+            continue_pipeline(job_id, "reconcile")

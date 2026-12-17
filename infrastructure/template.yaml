@@ -13,6 +13,10 @@ Parameters:
   MaxUploadBytes:
     Type: Number
     Default: 314572800 # 300 MB — must match the frontend limit
+  ReasoningModelId:
+    Type: String
+    Default: us.amazon.nova-2-lite-v1:0
+    Description: Bedrock model (or inference profile) behind the Strands reconciliation agent.
   VideoModelId:
     Type: String
     Default: us.amazon.nova-2-lite-v1:0
@@ -201,6 +205,15 @@ Resources:
       RetentionInDays: 14
 
   # --------------------------------------------------------------- Pipeline
+  PipelineDepsLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      Description: Strands Agents and its dependencies for Python 3.12 on arm64 (built by scripts/build-layer.ps1)
+      ContentUri: ../.build/pipeline-layer/
+      CompatibleRuntimes: [python3.12]
+      CompatibleArchitectures: [arm64]
+      RetentionPolicy: Delete
+
   PipelineFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -208,11 +221,13 @@ Resources:
       CodeUri: ../backend/
       Handler: app.pipeline.handler.lambda_handler
       Timeout: 300 # the Nova video call is capped at 2 x 120 s
-      MemorySize: 512
+      MemorySize: 1024 # Strands + pydantic import faster with more CPU
+      Layers: [!Ref PipelineDepsLayer]
       Environment:
         Variables:
-          PIPELINE_LAST_STAGE: ANALYSING_VIDEO # later phases switch on more stages
+          PIPELINE_LAST_STAGE: RECONCILE # Phase 6-7 switch on estimation and recipe writing
           BEDROCK_VIDEO_MODEL_ID: !Ref VideoModelId
+          REASONING_MODEL_ID: !Ref ReasoningModelId
       EventInvokeConfig:
         MaximumRetryAttempts: 1
       Policies:
@@ -228,6 +243,10 @@ Resources:
               Resource:
                 - arn:aws:bedrock:*::foundation-model/amazon.nova-*
                 - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*.amazon.nova-*"
+            - Sid: ContinueSelf # the join step hands reconciliation to a fresh invocation of this function
+              Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${AWS::StackName}-PipelineFunction-*"
             - Sid: Transcribe
               Effect: Allow
               Action: [transcribe:StartTranscriptionJob, transcribe:TagResource]

@@ -1,3 +1,4 @@
+-r requirements-lambda.txt
 boto3>=1.35
 moto[s3,dynamodb]>=5.0
 pytest>=8.0

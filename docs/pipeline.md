@@ -1,4 +1,4 @@
-# Processing pipeline (Phases 3–4)
+# Processing pipeline (Phases 3–5)
 
 ```
 browser ──POST /complete──▶ ApiFunction ──(verified upload, QUEUED)──┬─▶ PipelineFunction {"action":"start"}
@@ -10,8 +10,15 @@ speech branch                                         video branch (runs in para
   normalise → jobs/{id}/transcript.json                 → jobs/{id}/visual.json
   → ANALYSING_VIDEO, then join                          videoStatus = DONE | FAILED, then join
 
-join: when status = ANALYSING_VIDEO and videoStatus is finished → next stage
-      (today NEEDS_REVIEW; Phase 5 switches on GENERATING_RECIPE via PIPELINE_LAST_STAGE)
+join: when status = ANALYSING_VIDEO and videoStatus is finished → GENERATING_RECIPE,
+      then the pipeline invokes itself with {"action":"reconcile"} (a fresh 300 s budget)
+
+reconcile (Phase 5):
+  Strands agent (Nova 2 Lite) quotes ingredient + quantity words per transcript line
+  → every quote checked against the transcript; one correction round if many fail
+  → names normalised by the lexicon, quantity phrases classified (no conversion)
+  → align_events: speech + video merged, duplicates removed, conflicts flagged
+  → jobs/{id}/reconciled.json → NEEDS_REVIEW until Phases 6–7 (PIPELINE_LAST_STAGE=RECONCILE)
 ```
 
 ## Rules the code enforces
@@ -26,6 +33,34 @@ join: when status = ANALYSING_VIDEO and videoStatus is finished → next stage
   finishing first all end in one transition.
 - **Bounded time.** Bedrock read timeout 120 s × 2 attempts < 300 s Lambda timeout, so a hung call is caught and
   recorded instead of leaving the job waiting.
+
+## Reconciliation (Phase 5)
+
+The model does one narrow job: point at the words. Code does the rest.
+
+- **Quotes are verified.** Every `ingredientWords` / `quantityWords` the agent returns must appear in the cited
+  transcript line (case, spacing and punctuation aside). A wrong line reference is corrected only when the exact
+  words are on the line next to it. Quantities that aren't in the transcript are dropped; the ingredient is kept.
+- **Lexicon first.** `app/reasoning/lexicon.py` maps ~70 ingredients across English, romanised Indian languages and
+  native scripts (chawal / চাল / rice). When it knows the cook's word, it overrides the model's name.
+- **Quantity phrases are classified, never converted:** standard_measure (aadha kilo, dhai sau gram), utensil_measure
+  (do katori, ek chammach), handful (mutthi), pinch (chutki), count (do pyaaz), qualitative (thoda sa, swaad anusaar,
+  andaaz se), unknown.
+- **Alignment rules** (`app/reasoning/align.py`):
+  - consecutive frames of one action on one ingredient (gap ≤ 3 s) are one visual event;
+  - a mention matches a visual addition of the same ingredient from 15 s before to 20 s after it is spoken;
+  - several mentions of one visual addition are one event (no double counting);
+  - a mention whose only nearby (≤ 8 s), clearly visible, unexplained addition shows a different known ingredient
+    is **conflicted**: both are kept and nothing is chosen;
+  - an unsupported repeat within 30 s merges only if it adds no new amount; otherwise it is kept and flagged;
+  - visual additions nobody mentioned are kept as **visually inferred**; stirring etc. are kept as actions.
+- **Bounded:** at most 6 agent turns, 2 structured-output attempts and 60k tokens per attempt; 60 s Bedrock read
+  timeout.
+
+### Packaging
+
+Strands ships as a Lambda layer built for Linux arm64 by `scripts/build-layer.ps1` (uv cross-platform resolve,
+~64 MB). Only the pipeline function uses it.
 
 ## Model and formats
 
@@ -42,6 +77,10 @@ join: when status = ANALYSING_VIDEO and videoStatus is finished → next stage
   waits at ANALYSING_VIDEO. A sweeper would mark such jobs speech-only.
 
 ## Account status (2026-12-17)
+
+Phase 5 smoke test on Lambda (synthetic job, deleted afterwards): Strands loaded from the layer and the call
+reached Bedrock, which refused with the account-level `Operation not allowed`; the job failed safely at
+GENERATING_RECIPE.
 
 Deployed and wired, but the AWS account cannot yet call the AI services:
 
@@ -61,7 +100,13 @@ npm --prefix frontend run dev -- --mode demo --port 5174
 
 The app runs on sample data, including the "What we heard" and "What we saw" panels.
 
-## Checks run
+## Checks run (Phase 5)
+
+- `pytest`: 118 passed (59 new). The Strands tests run the real Strands agent with a stubbed Bedrock client, so
+  each request is validated against the Bedrock API model.
+- `ruff check` and `ruff format --check`: clean. `sam validate --lint`, `sam build`, `sam deploy`: succeeded.
+
+## Checks run (Phase 4)
 
 - `pytest`: 59 passed (24 new for Phase 4, including a botocore Stubber check that the Converse request matches the
   real Bedrock API shape). `ruff check`: clean. Frontend `tsc -b` and `oxlint`: clean.

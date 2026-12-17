@@ -197,6 +197,11 @@ def _video(job_id):
 
 @pytest.mark.usefixtures("aws_env")
 class TestJoin:
+    @pytest.fixture(autouse=True)
+    def _stop_after_video(self, monkeypatch):
+        """These tests check the join itself, so the pipeline stops right after it."""
+        monkeypatch.setattr(config, "PIPELINE_LAST_STAGE", "ANALYSING_VIDEO")
+
     def test_speech_first_then_video(self, call, owner, fakes):
         job_id = _create_queued_job(call, owner)
         _finish_speech(job_id)

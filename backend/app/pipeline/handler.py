@@ -3,6 +3,7 @@ Processing pipeline Lambda. Triggers:
 
   {"action": "start", "jobId": ...}           async invoke from the API: start Transcribe
   {"action": "analyse_video", "jobId": ...}   async invoke from the API: Nova video branch (runs in parallel)
+  {"action": "reconcile", "jobId": ...}       self-invoke after the join: Strands reconciliation
   EventBridge "Transcribe Job State Change"    when Amazon Transcribe finishes
 
 Unexpected errors never leave a job stuck: a speech-branch error fails the job;
@@ -13,6 +14,7 @@ import logging
 from typing import Any
 
 from app.jobs import state
+from app.reasoning import service as reasoning
 from app.transcription import service as transcription
 from app.video_analysis import service as video
 
@@ -23,7 +25,7 @@ ACTIVE = ("QUEUED", "TRANSCRIBING", "ANALYSING_VIDEO", "GENERATING_RECIPE")
 
 
 def _job_id_of(event: dict[str, Any]) -> str | None:
-    if event.get("action") in ("start", "analyse_video"):
+    if event.get("action") in ("start", "analyse_video", "reconcile"):
         return event.get("jobId")
     name = (event.get("detail") or {}).get("TranscriptionJobName", "")
     return transcription.job_id_from_transcribe_name(name)
@@ -35,6 +37,8 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     try:
         if action == "start" and job_id:
             transcription.start(job_id)
+        elif action == "reconcile" and job_id:
+            reasoning.reconcile(job_id)
         elif action == "analyse_video" and job_id:
             video.analyse(job_id)
         elif event.get("source") == "aws.transcribe":
