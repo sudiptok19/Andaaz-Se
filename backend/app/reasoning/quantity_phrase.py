@@ -121,8 +121,8 @@ def _amount(tokens: list[str]) -> tuple[dict[str, float] | None, int]:
         first = _number(tokens[j])
         if first is None or (tokens[j] in ("a", "an") and j + 1 < len(tokens) and tokens[j + 1] in ("bit", "lot", "little")):
             continue
-        if tokens[j] == "do" and j + 1 >= len(tokens):
-            continue  # a bare trailing "do" is the verb "give/put", not "two"
+        if tokens[j] == "do" and j + 1 >= len(tokens) and j > 0:
+            continue  # "daal do": a trailing "do" after other words is the verb "put", not "two"
         first += modifier
         k = j + 1
         if k < len(tokens) and tokens[k] in _MULTIPLIERS:  # "dhai sau" = 250, "do hazaar" = 2000

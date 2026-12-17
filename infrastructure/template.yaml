@@ -225,7 +225,7 @@ Resources:
       Layers: [!Ref PipelineDepsLayer]
       Environment:
         Variables:
-          PIPELINE_LAST_STAGE: RECONCILE # Phase 6-7 switch on estimation and recipe writing
+          PIPELINE_LAST_STAGE: ESTIMATE # Phase 7 switches on recipe writing
           BEDROCK_VIDEO_MODEL_ID: !Ref VideoModelId
           REASONING_MODEL_ID: !Ref ReasoningModelId
       EventInvokeConfig:

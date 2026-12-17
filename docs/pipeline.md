@@ -1,4 +1,4 @@
-# Processing pipeline (Phases 3–5)
+# Processing pipeline (Phases 3–6)
 
 ```
 browser ──POST /complete──▶ ApiFunction ──(verified upload, QUEUED)──┬─▶ PipelineFunction {"action":"start"}
@@ -18,7 +18,11 @@ reconcile (Phase 5):
   → every quote checked against the transcript; one correction round if many fail
   → names normalised by the lexicon, quantity phrases classified (no conversion)
   → align_events: speech + video merged, duplicates removed, conflicts flagged
-  → jobs/{id}/reconciled.json → NEEDS_REVIEW until Phases 6–7 (PIPELINE_LAST_STAGE=RECONCILE)
+  → jobs/{id}/reconciled.json
+
+estimate (Phase 6, same invocation, no model):
+  family-note calibration + quantity rules + verified density ranges
+  → honesty schema → jobs/{id}/estimates.json → NEEDS_REVIEW until Phase 7 (PIPELINE_LAST_STAGE=ESTIMATE)
 ```
 
 ## Rules the code enforces
@@ -62,6 +66,35 @@ The model does one narrow job: point at the words. Code does the rest.
 Strands ships as a Lambda layer built for Linux arm64 by `scripts/build-layer.ps1` (uv cross-platform resolve,
 ~64 MB). Only the pipeline function uses it.
 
+## Quantity estimation (Phase 6)
+
+Deterministic, in `app/estimation/`. What produces a number:
+
+| The cook said | Result |
+|---|---|
+| a weight or volume ("aadha kilo", "200 ml") | stated, high confidence, converted only kg→g / l→ml |
+| a count ("do pyaaz") | stated count ("2 onions"), high |
+| tsp / tbsp | stated in tsp / tbsp, medium (may be an everyday spoon) |
+| "measuring cup" | estimated range, medium (US 236.6 ml vs metric 250 ml unknown) |
+| katori, glass, cup, spoon, handful, pinch **with** a family note ("the katori holds 150 ml") | estimated, medium (low if the note says "about" or uses cups) |
+| the same **without** a family note | not estimated: the phrase is kept, and the user is asked how much it holds |
+| "thoda sa", "to taste", "andaaz se", nothing | not estimated |
+| seen on video only | not estimated (a camera can't weigh food) |
+| speech and video disagree | conflicted, never estimated, review required |
+
+- **Family calibration** is read from the job's "Anything we should know?" note (`calibration.py`). A weight
+  calibration ("a mutthi of rice is 100 g") applies only to that ingredient.
+- **Grams only with a verified density** (`reference.py`): all-purpose flour, gram flour, butter, cashews
+  (King Arthur Baking chart, rows checked verbatim; US cup assumed, ±15%) and water, milk, oil (physical
+  density). Everything else is estimated in ml and says why. More rows from that chart came back only as a
+  summary of a truncated page and were deliberately left out.
+- **No false precision:** ranges are rounded outward (1 / 5 / 10 / 50 steps by size).
+- **Video cross-check:** if the cook said "do mutthi" but the video clearly shows three scoops, confidence drops a
+  level and the item is marked for review.
+- **Honesty schema** (`schema.py`, pydantic): rejects any result that breaks playbook §5.5, e.g. an estimated
+  handful without calibration, a high-confidence estimate, an amount on a video-only or not-estimated item, or an
+  estimate with no stated assumptions.
+
 ## Model and formats
 
 - Model: `us.amazon.nova-2-lite-v1:0` (template parameter `VideoModelId`). In us-east-1 Nova 2 Lite is offered
@@ -99,6 +132,12 @@ npm --prefix frontend run dev -- --mode demo --port 5174
 ```
 
 The app runs on sample data, including the "What we heard" and "What we saw" panels.
+
+## Checks run (Phase 6)
+
+- `pytest`: 155 passed (37 new, covering every case in playbook §13's test table that applies to estimation).
+  `ruff check` / `ruff format --check`: clean. `sam validate --lint`, `sam build`, `sam deploy`: succeeded.
+- Not run live: the estimator runs after the Strands step, which the account block stops at Bedrock.
 
 ## Checks run (Phase 5)
 

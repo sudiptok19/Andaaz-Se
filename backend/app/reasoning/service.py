@@ -18,6 +18,7 @@ from typing import Any
 from botocore.exceptions import ClientError
 
 from app import config
+from app.estimation import service as estimation
 from app.jobs import state
 from app.jobs.model import job_pk
 from app.reasoning import agent
@@ -119,7 +120,6 @@ def reconcile(job_id: str) -> None:
         _stop_for_review(job_id, "We couldn't pick out any ingredients from what was said or seen.", {"errorCode": "NO_INGREDIENTS"})
         return
 
-    # Phase 6 (quantity estimator) and Phase 7 (recipe) continue from here.
     if config.PIPELINE_LAST_STAGE == "RECONCILE":
         checks = f", {summary['conflicted']} to check" if summary["conflicted"] else ""
         _stop_for_review(
@@ -127,6 +127,23 @@ def reconcile(job_id: str) -> None:
             f"We found {summary['ingredients']} ingredients ({summary['matched']} both heard and seen{checks}). "
             "Amounts and recipe writing are not switched on yet.",
         )
+        return
+
+    # Phase 6: deterministic quantity estimates (no model involved).
+    counts = estimation.run(job, document)
+    if config.PIPELINE_LAST_STAGE == "ESTIMATE":
+        parts = [
+            f"{counts['stated']} amounts the cook stated",
+            f"{counts['estimated']} estimated",
+            f"{counts['not_estimated']} kept as spoken",
+        ]
+        if counts["conflicted"]:
+            parts.append(f"{counts['conflicted']} to check")
+        _stop_for_review(
+            job_id,
+            f"We found {summary['ingredients']} ingredients: " + ", ".join(parts) + ". Recipe writing is not switched on yet.",
+        )
+    # Phase 7 (recipe) continues from here.
 
 
 def load_reconciled(job: dict[str, Any]) -> dict[str, Any] | None:

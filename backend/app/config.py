@@ -48,7 +48,7 @@ TRANSCRIBE_JOB_PREFIX = "andaaz-"
 
 # The last stage switched on. Jobs that finish this stage stop with NEEDS_REVIEW
 # until later phases add the remaining stages.
-PIPELINE_LAST_STAGE = os.environ.get("PIPELINE_LAST_STAGE", "RECONCILE")
+PIPELINE_LAST_STAGE = os.environ.get("PIPELINE_LAST_STAGE", "ESTIMATE")
 
 
 # S3 layout:  uploads/{jobId}/source.ext   (original video, kept until deleted)
@@ -86,3 +86,7 @@ PIPELINE_TIMEOUT_SECONDS = 300  # = the pipeline Lambda timeout; older claims ar
 
 def reconciled_key(job_id: str) -> str:
     return f"jobs/{job_id}/reconciled.json"
+
+
+def estimates_key(job_id: str) -> str:
+    return f"jobs/{job_id}/estimates.json"
