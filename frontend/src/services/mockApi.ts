@@ -6,7 +6,7 @@ import { ApiError, type AndaazApi } from './contract'
 // Mock implementation — state lives in localStorage so refreshes keep working.
 // ---------------------------------------------------------------------------
 
-const STORE_KEY = 'andaaz.mock.v1'
+const STORE_KEY = 'andaaz.mock.v2' // v2: demo data matches the real estimator (Phase 7)
 
 interface MockJob {
   jobId: string

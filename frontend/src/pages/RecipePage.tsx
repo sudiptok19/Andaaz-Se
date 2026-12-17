@@ -51,7 +51,7 @@ function ServingsControl({ base, value, onChange }: { base: number; value: numbe
         type="button"
         onClick={() => onChange(Math.max(1, value - 1))}
         aria-label="Fewer servings"
-        className="flex size-8 items-center justify-center border-2 border-ink bg-surface-bright"
+        className="flex size-10 items-center justify-center border-2 border-ink bg-surface-bright"
       >
         <Minus aria-hidden size={14} />
       </button>
@@ -62,7 +62,7 @@ function ServingsControl({ base, value, onChange }: { base: number; value: numbe
         type="button"
         onClick={() => onChange(Math.min(base * 4, value + 1))}
         aria-label="More servings"
-        className="flex size-8 items-center justify-center border-2 border-ink bg-surface-bright"
+        className="flex size-10 items-center justify-center border-2 border-ink bg-surface-bright"
       >
         <Plus aria-hidden size={14} />
       </button>
@@ -76,6 +76,8 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
   const [moment, setMoment] = useState<Moment | null>(null)
   const scale = recipe.servings ? servings / recipe.servings : 1
   const toCheck = recipe.ingredients.filter((i) => i.quantityStatus === 'conflicted').length
+  // Conflicts have their own notice below; any other reason the pipeline gave is listed as written.
+  const otherReasons = (recipe.reviewReasons ?? []).filter((r) => !r.includes('disagree'))
 
   return (
     <article className="flex flex-col gap-10 md:gap-14">
@@ -112,14 +114,16 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
           </dl>
 
           <div className="flex flex-col gap-3 sm:flex-row print:hidden">
-            <Button
-              variant="primary"
-              size="lg"
-              icon={<Play aria-hidden size={20} />}
-              onClick={() => setMoment({ title: 'Full recording', startMs: 0 })}
-            >
-              Play original recording
-            </Button>
+            {!(recipe.isSample && !recipe.sourceVideoUrl) && (
+              <Button
+                variant="primary"
+                size="lg"
+                icon={<Play aria-hidden size={20} />}
+                onClick={() => setMoment({ title: 'Full recording', startMs: 0 })}
+              >
+                Play original recording
+              </Button>
+            )}
             <Button variant="secondary" size="lg" icon={<Printer aria-hidden size={20} />} onClick={() => window.print()}>
               Print
             </Button>
@@ -129,6 +133,23 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
           <DishArt title={recipe.title} className="h-56 border-2 border-ink md:h-72" />
         </div>
       </header>
+
+      {recipe.isSample && (
+        <Notice title="Sample recipe">
+          Made to show how Andaaz Se works, from a scripted kitchen recording. The amounts and steps went through the same checks as a
+          real recipe. There’s no video to play.
+        </Notice>
+      )}
+
+      {otherReasons.length > 0 && (
+        <Notice title="Please check this recipe with the cook">
+          <ul className="list-disc pl-5">
+            {otherReasons.map((r) => (
+              <li key={r}>{r.charAt(0).toUpperCase() + r.slice(1)}.</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
 
       {toCheck > 0 && (
         <Notice title={`${toCheck} ${toCheck === 1 ? 'thing' : 'things'} to check with the cook`}>

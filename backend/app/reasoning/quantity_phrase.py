@@ -148,6 +148,23 @@ def _unit(tokens: list[str], phrase_folded: str) -> tuple[str, str] | None:
     return None
 
 
+# Words that name the piece being counted: "chaar kaliyan" is four cloves, not four garlics.
+# "kali mirch" is black pepper, so kali followed by mirch is not a clove.
+_PIECE_WORDS = [
+    (re.compile(r"\b(kali|kaliyan|kaliyaan|kaliyon|kaliya|cloves?|pods?)\b(?!\s+mirch)"), "clove"),
+    (re.compile(r"\b(patta|patte|patti|pattiyan|pattiyaan|leaf|leaves)\b"), "leaf"),
+    (re.compile(r"\b(packets?|packet)\b"), "packet"),
+    (re.compile(r"\b(tukda|tukde|tukdon|slices?)\b"), "piece"),
+]
+
+
+def _piece_word(folded: str) -> str:
+    for pattern, name in _PIECE_WORDS:
+        if pattern.search(folded):
+            return name
+    return "piece"
+
+
 def classify_quantity(phrase: str | None) -> dict[str, Any]:
     """Classify the quantity words exactly as spoken. The phrase itself is always returned unchanged."""
     if not phrase or not phrase.strip():
@@ -166,7 +183,7 @@ def classify_quantity(phrase: str | None) -> dict[str, Any]:
             amount = {"min": 1.0, "max": 1.0} if not qualifiers else None
         result_class = cls
     elif amount is not None:
-        result_class, unit_name = "count", "piece"
+        result_class, unit_name = "count", _piece_word(folded)
     elif qualifiers:
         result_class, unit_name = "qualitative", None
     else:

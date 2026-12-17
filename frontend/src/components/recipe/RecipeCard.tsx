@@ -13,7 +13,10 @@ export function RecipeCard({ recipe, action }: { recipe: RecipeSummary; action?:
         <DishArt title={recipe.title} className="h-40 border-b-2 border-ink" />
         <div className="flex flex-1 flex-col gap-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <Tag tone="highlight">{languageLabel(recipe.language)}</Tag>
+            <span className="flex flex-wrap gap-1">
+              <Tag tone="highlight">{languageLabel(recipe.language)}</Tag>
+              {recipe.isSample && <Tag>Sample</Tag>}
+            </span>
             <span className="font-mono text-label-sm text-ink-muted">{formatShortDate(recipe.createdAt)}</span>
           </div>
           <h3 className="text-title-lg group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4">{recipe.title}</h3>

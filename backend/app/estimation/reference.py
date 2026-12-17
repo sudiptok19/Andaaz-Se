@@ -35,6 +35,7 @@ def _liquid(lo: float, hi: float, what: str) -> dict[str, Any]:
         "maxGPerMl": hi,
         "source": f"typical density of {what} at kitchen temperature (general physical property)",
         "limitations": ["temperature changes this slightly"],
+        "liquid": True,  # shown in ml; kept here for any later mass conversion
     }
 
 

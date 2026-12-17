@@ -113,6 +113,56 @@ def _load_json(key: str) -> dict[str, Any]:
     return json.loads(aws.s3().get_object(Bucket=config.BUCKET_NAME, Key=key)["Body"].read())
 
 
+def review_reasons(ingredients: list[dict[str, Any]]) -> list[str]:
+    reasons: list[str] = []
+    if any(i["quantityStatus"] == "conflicted" for i in ingredients):
+        reasons.append("the cook's words and the video disagree about an ingredient")
+    if any(i.get("reviewRequired") and i["quantityStatus"] != "conflicted" for i in ingredients):
+        reasons.append("an amount needs checking")
+    return reasons
+
+
+def build_item(
+    job: dict[str, Any],
+    transcript: dict[str, Any],
+    ingredients: list[dict[str, Any]],
+    parts: dict[str, Any],
+    reasons: list[str],
+    attempts: int,
+) -> dict[str, Any]:
+    """The DynamoDB recipe record. Shared by the pipeline and the demo seed."""
+    recipe_id = recipe_id_for(job["jobId"])
+    now = state.now_iso()
+    language = job.get("language", "und")
+    if language == "auto":
+        language = (job.get("detectedLanguages") or ["und"])[0]
+    item = {
+        "PK": recipe_pk(recipe_id),
+        "entityType": "RECIPE",
+        "recipeId": recipe_id,
+        "jobId": job["jobId"],
+        "ownerId": job["ownerId"],
+        "GSI1PK": owner_index_pk(job["ownerId"]),
+        "GSI1SK": f"RECIPE#{now}#{recipe_id}",
+        "title": job.get("title") or parts["title"] or "Untitled family recipe",
+        "cookName": job.get("cookName"),
+        "language": language,
+        "createdAt": now,
+        "servings": servings_from_note(job.get("context")),
+        "durationMs": job.get("durationMs") or transcript.get("durationMs"),
+        "ingredients": [{k: i.get(k) for k in INGREDIENT_FIELDS} for i in ingredients],
+        "steps": [{**s, "ingredientIds": s.get("ingredientIds", [])} for s in parts["steps"]],
+        "kitchenQuotes": parts["kitchenQuotes"],
+        "sourceVideoS3Key": job.get("sourceS3Key"),
+        "reviewRequired": bool(reasons),
+        "reviewReasons": reasons,
+        "speechOnly": bool(job.get("speechOnly", False)),
+        "writerAttempts": attempts,
+    }
+    # Values read from DynamoDB are Decimal; floats from the estimator must become Decimal to be written back.
+    return json.loads(json.dumps(item, default=_plain_number), parse_float=_decimal)
+
+
 def write_recipe(job_id: str) -> None:
     job = state.load(job_id)
     if not job or job["status"] != "GENERATING_RECIPE":
@@ -128,11 +178,7 @@ def write_recipe(job_id: str) -> None:
     ingredients = estimates["ingredients"]
     actions = reconciled.get("actions", [])
 
-    reasons: list[str] = []
-    if any(i["quantityStatus"] == "conflicted" for i in ingredients):
-        reasons.append("the cook's words and the video disagree about an ingredient")
-    if any(i.get("reviewRequired") and i["quantityStatus"] != "conflicted" for i in ingredients):
-        reasons.append("an amount needs checking")
+    reasons = review_reasons(ingredients)
 
     try:
         parts, errors, attempts = writer.write_steps(job, transcript, ingredients, actions)
@@ -148,35 +194,7 @@ def write_recipe(job_id: str) -> None:
         reasons.append("some steps could not be checked and were left out")
 
     recipe_id = recipe_id_for(job_id)
-    now = state.now_iso()
-    language = job.get("language", "und")
-    if language == "auto":
-        language = (job.get("detectedLanguages") or ["und"])[0]
-    item = {
-        "PK": recipe_pk(recipe_id),
-        "entityType": "RECIPE",
-        "recipeId": recipe_id,
-        "jobId": job_id,
-        "ownerId": job["ownerId"],
-        "GSI1PK": owner_index_pk(job["ownerId"]),
-        "GSI1SK": f"RECIPE#{now}#{recipe_id}",
-        "title": job.get("title") or parts["title"] or "Untitled family recipe",
-        "cookName": job.get("cookName"),
-        "language": language,
-        "createdAt": now,
-        "servings": servings_from_note(job.get("context")),
-        "durationMs": job.get("durationMs") or transcript.get("durationMs"),
-        "ingredients": [{k: i.get(k) for k in INGREDIENT_FIELDS} for i in ingredients],
-        "steps": [{**s, "ingredientIds": s.get("ingredientIds", [])} for s in parts["steps"]],
-        "kitchenQuotes": parts["kitchenQuotes"],
-        "sourceVideoS3Key": job["sourceS3Key"],
-        "reviewRequired": bool(reasons),
-        "reviewReasons": reasons,
-        "speechOnly": bool(job.get("speechOnly", False)),
-        "writerAttempts": attempts,
-    }
-    # Values read from DynamoDB are Decimal; floats from the estimator must become Decimal to be written back.
-    item = json.loads(json.dumps(item, default=_plain_number), parse_float=_decimal)
+    item = build_item(job, transcript, ingredients, parts, reasons, attempts)
     try:
         aws.table().put_item(Item=item, ConditionExpression="attribute_not_exists(PK)")
     except ClientError as e:

@@ -182,9 +182,14 @@ def fakes(monkeypatch):
 
 def _finish_speech(job_id):
     pipeline.lambda_handler({"action": "start", "jobId": job_id}, None)
-    raw = {"results": {"transcripts": [{"transcript": "Do mutthi chawal."}], "items": [
-        {"type": "pronunciation", "start_time": "1", "end_time": "2", "alternatives": [{"content": "chawal", "confidence": "0.9"}]}
-    ]}}
+    raw = {
+        "results": {
+            "transcripts": [{"transcript": "Do mutthi chawal."}],
+            "items": [
+                {"type": "pronunciation", "start_time": "1", "end_time": "2", "alternatives": [{"content": "chawal", "confidence": "0.9"}]}
+            ],
+        }
+    }
     boto3.client("s3", region_name="us-east-1").put_object(Bucket=BUCKET, Key=config.transcribe_output_key(job_id), Body=json.dumps(raw))
     pipeline.lambda_handler(
         {"source": "aws.transcribe", "detail": {"TranscriptionJobName": f"andaaz-{job_id}", "TranscriptionJobStatus": "COMPLETED"}}, None
@@ -233,9 +238,7 @@ class TestJoin:
         assert len(fakes["bedrock"].requests) == 1
 
     def test_bedrock_refusal_falls_back_to_speech_only(self, call, owner, fakes):
-        fakes["bedrock"] = _FakeBedrock(
-            error=ClientError({"Error": {"Code": "AccessDeniedException", "Message": "no"}}, "Converse")
-        )
+        fakes["bedrock"] = _FakeBedrock(error=ClientError({"Error": {"Code": "AccessDeniedException", "Message": "no"}}, "Converse"))
         job_id = _create_queued_job(call, owner)
         _video(job_id)
         _finish_speech(job_id)
@@ -265,8 +268,15 @@ class TestJoin:
         _video(job_id)
         pipeline.lambda_handler({"action": "start", "jobId": job_id}, None)
         pipeline.lambda_handler(
-            {"source": "aws.transcribe", "detail": {"TranscriptionJobName": f"andaaz-{job_id}", "TranscriptionJobStatus": "FAILED",
-                                                    "FailureReason": "audioTooShort"}}, None
+            {
+                "source": "aws.transcribe",
+                "detail": {
+                    "TranscriptionJobName": f"andaaz-{job_id}",
+                    "TranscriptionJobStatus": "FAILED",
+                    "FailureReason": "audioTooShort",
+                },
+            },
+            None,
         )
         assert _item(job_id)["status"] == "FAILED"
 

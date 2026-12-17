@@ -106,7 +106,7 @@ export function HomePage() {
           <h2 id="recent-heading" className="text-headline-m md:text-headline">
             Recently saved
           </h2>
-          <Link to="/library" className="font-mono text-label uppercase underline decoration-2 underline-offset-4">
+          <Link to="/library" className="inline-flex min-h-10 items-center font-mono text-label uppercase underline decoration-2 underline-offset-4">
             See all →
           </Link>
         </div>

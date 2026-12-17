@@ -21,6 +21,12 @@ def _transcribe():
     return boto3.client("transcribe", region_name=config.AWS_REGION)
 
 
+def describe(transcribe_job_name: str) -> dict:
+    """Current state of a Transcribe job, in the same shape as the EventBridge event detail."""
+    job = _transcribe().get_transcription_job(TranscriptionJobName=transcribe_job_name)["TranscriptionJob"]
+    return {k: job[k] for k in ("TranscriptionJobName", "TranscriptionJobStatus", "FailureReason") if k in job}
+
+
 def start(job_id: str) -> None:
     """QUEUED -> TRANSCRIBING. Safe to call twice."""
     job = state.load(job_id)

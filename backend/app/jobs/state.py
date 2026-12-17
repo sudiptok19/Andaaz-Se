@@ -15,6 +15,11 @@ from app.storage import aws
 
 log = logging.getLogger(__name__)
 
+# Jobs in these statuses carry GSI2PK/GSI2SK, a small sparse index the sweeper reads to find
+# jobs that stopped moving. Terminal statuses remove the keys, so the index only holds live work.
+ACTIVE_STATUSES = ("QUEUED", "TRANSCRIBING", "ANALYSING_VIDEO", "GENERATING_RECIPE")
+ACTIVE_INDEX_PK = "ACTIVE"
+
 
 def now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
@@ -36,6 +41,12 @@ def transition(
     names = {"#s": "status"}
     values: dict[str, Any] = {":to": to_status, ":stage": STAGE_TEXT[to_status], ":now": now_iso()}
     sets = ["#s = :to", "stage = :stage", "updatedAt = :now"]
+    remove_attrs = tuple(remove_attrs)
+    if to_status in ACTIVE_STATUSES:
+        values[":active"] = ACTIVE_INDEX_PK
+        sets += ["GSI2PK = :active", "GSI2SK = :now"]  # GSI2SK = when this stage began
+    else:
+        remove_attrs += ("GSI2PK", "GSI2SK")
     for i, (key, value) in enumerate((set_attrs or {}).items()):
         names[f"#a{i}"] = key
         values[f":a{i}"] = value
@@ -72,4 +83,23 @@ def fail(job_id: str, from_statuses: tuple[str, ...], code: str, message: str, f
     attrs: dict[str, Any] = {"errorCode": code, "userFacingError": message}
     if failed_stage:
         attrs["failedStage"] = failed_stage
-    return transition(job_id, from_statuses, "FAILED", set_attrs=attrs)
+    won = transition(job_id, from_statuses, "FAILED", set_attrs=attrs)
+    if won:
+        _mark_source_for_expiry(job_id)
+    return won
+
+
+def _mark_source_for_expiry(job_id: str) -> None:
+    """A failed job's video is not needed: tag it so the bucket lifecycle deletes it after a few days."""
+    from app import config
+
+    job = load(job_id)
+    key = (job or {}).get("sourceS3Key")
+    if not key:
+        return
+    try:
+        aws.s3().put_object_tagging(
+            Bucket=config.BUCKET_NAME, Key=key, Tagging={"TagSet": [{"Key": config.FAILED_TAG_KEY, "Value": config.FAILED_TAG_VALUE}]}
+        )
+    except ClientError as e:  # the object may already be gone; never let cleanup hide the real failure
+        log.warning("could not tag failed upload", extra={"jobId": job_id, "code": e.response.get("Error", {}).get("Code")})

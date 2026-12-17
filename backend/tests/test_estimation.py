@@ -163,8 +163,8 @@ class TestEstimator:
 
     def test_measuring_cup_of_water_gives_a_range(self):
         item = _est(_event("water", "pani", "do measuring cup", "do measuring cup pani"))
-        assert item["quantityStatus"] == "estimated" and item["unit"] == "g" and item["confidence"] == "medium"
-        assert item["minQuantity"] <= 2 * 236.6 * 0.99 and item["maxQuantity"] >= 2 * 250
+        assert item["quantityStatus"] == "estimated" and item["unit"] == "ml" and item["confidence"] == "medium"
+        assert item["minQuantity"] <= 2 * 236.6 and item["maxQuantity"] >= 2 * 250
 
     def test_video_count_that_disagrees_is_flagged(self):
         event = _event("rice", "chawal", "do mutthi", "do mutthi chawal", visual=[_obs(["rice"], "three hand transfers")])

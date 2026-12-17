@@ -74,6 +74,12 @@ Resources:
             Status: Enabled
             Prefix: work/
             ExpirationInDays: 7
+          - Id: expire-failed-uploads # videos of failed jobs are tagged by the pipeline
+            Status: Enabled
+            TagFilters:
+              - Key: andaaz-status
+                Value: failed
+            ExpirationInDays: 7
 
   VideoBucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -103,6 +109,10 @@ Resources:
           AttributeType: S
         - AttributeName: GSI1SK
           AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
       KeySchema:
         - AttributeName: PK
           KeyType: HASH
@@ -115,6 +125,14 @@ Resources:
               KeyType: RANGE
           Projection:
             ProjectionType: ALL
+        - IndexName: GSI2 # sparse: only jobs in progress; read by the sweeper
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: KEYS_ONLY
       TimeToLiveSpecification:
         AttributeName: ttl
         Enabled: true
@@ -237,6 +255,12 @@ Resources:
               Effect: Allow
               Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:PutItem] # PutItem: the finished recipe record
               Resource: !GetAtt AppTable.Arn
+            - Sid: SweeperIndex # the sweeper lists jobs in progress; Scan only for the one-off backfill
+              Effect: Allow
+              Action: [dynamodb:Query, dynamodb:Scan]
+              Resource:
+                - !Sub "${AppTable.Arn}/index/GSI2"
+                - !GetAtt AppTable.Arn
             - Sid: NovaVideo # Converse on Amazon Nova only, directly or via cross-region inference profiles
               Effect: Allow
               Action: bedrock:InvokeModel
@@ -249,7 +273,7 @@ Resources:
               Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${AWS::StackName}-PipelineFunction-*"
             - Sid: Transcribe
               Effect: Allow
-              Action: [transcribe:StartTranscriptionJob, transcribe:TagResource]
+              Action: [transcribe:StartTranscriptionJob, transcribe:TagResource, transcribe:GetTranscriptionJob]
               Resource: "*" # job ARNs are not known before the call
             - Sid: ReadMediaAndOutputs # Transcribe reads the media using the caller's permissions
               Effect: Allow
@@ -268,7 +292,17 @@ Resources:
               Effect: Allow
               Action: s3:ListBucket
               Resource: !GetAtt VideoBucket.Arn
+            - Sid: TagFailedUploads # marks a failed job's video for lifecycle deletion
+              Effect: Allow
+              Action: s3:PutObjectTagging
+              Resource: !Sub "${VideoBucket.Arn}/uploads/*"
       Events:
+        Sweep:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+            Input: '{"action": "sweep"}'
+            Description: Restart or fail Andaaz Se jobs that stopped moving
         TranscribeFinished:
           Type: EventBridgeRule
           Properties:

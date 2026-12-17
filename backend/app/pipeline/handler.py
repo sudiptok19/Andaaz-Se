@@ -6,6 +6,8 @@ Processing pipeline Lambda. Triggers:
   {"action": "reconcile", "jobId": ...}       self-invoke after the join: Strands reconciliation + estimates
   {"action": "write_recipe", "jobId": ...}    self-invoke after estimates: recipe writer, save, complete
   EventBridge "Transcribe Job State Change"    when Amazon Transcribe finishes
+  {"action": "sweep"}                         every 5 minutes: restart or fail stuck jobs
+  {"action": "backfill_active_index"}         one-off, by hand: index jobs created before Phase 8
 
 Unexpected errors never leave a job stuck: a speech-branch error fails the job;
 a video-branch error marks only the video as failed so the recipe can go speech-only.
@@ -15,6 +17,7 @@ import logging
 from typing import Any
 
 from app.jobs import state
+from app.pipeline import sweeper
 from app.reasoning import service as reasoning
 from app.recipe import service as recipe
 from app.transcription import service as transcription
@@ -35,6 +38,10 @@ def _job_id_of(event: dict[str, Any]) -> str | None:
 
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     action = event.get("action")
+    if action == "sweep":
+        return {"ok": True, "counts": sweeper.sweep()}
+    if action == "backfill_active_index":
+        return {"ok": True, "added": sweeper.backfill_active_index()}
     job_id = _job_id_of(event)
     try:
         if action == "start" and job_id:

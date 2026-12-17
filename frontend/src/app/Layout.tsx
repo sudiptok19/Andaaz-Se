@@ -8,13 +8,13 @@ function Wordmark() {
       className="inline-flex items-center border-2 border-ink bg-highlight px-2 py-1 shadow-brutal-sm"
       aria-label="Andaaz Se — home"
     >
-      <span className="font-display text-title font-bold tracking-tight">ANDAAZ SE</span>
+      <span className="whitespace-nowrap font-display text-title font-bold tracking-tight max-[359px]:text-[15px]">ANDAAZ SE</span>
     </Link>
   )
 }
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
-  `px-1 py-1 font-mono text-label uppercase ${isActive ? 'underline decoration-2 underline-offset-4' : 'hover:underline hover:decoration-2 hover:underline-offset-4'}`
+  `inline-flex min-h-10 items-center whitespace-nowrap px-1 font-mono text-label uppercase ${isActive ? 'underline decoration-2 underline-offset-4' : 'hover:underline hover:decoration-2 hover:underline-offset-4'}`
 
 export function Layout() {
   return (
@@ -30,15 +30,15 @@ export function Layout() {
       )}
 
       <header className="sticky top-0 z-30 border-b-2 border-ink bg-surface-container print:hidden">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8 md:py-4">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 max-[359px]:px-3 md:px-8 md:py-4">
           <Wordmark />
-          <nav aria-label="Primary" className="flex items-center gap-3 md:gap-8">
+          <nav aria-label="Primary" className="flex items-center gap-2 sm:gap-3 md:gap-8">
             <NavLink to="/library" className={navLink}>
               My recipes
             </NavLink>
             <Link
               to="/new"
-              className="brutal-press border-2 border-ink bg-primary px-3 py-1.5 font-mono text-label font-medium uppercase"
+              className="brutal-press inline-flex min-h-10 items-center border-2 border-ink bg-primary px-3 font-mono max-[359px]:px-2 text-label font-medium uppercase"
             >
               Record
             </Link>

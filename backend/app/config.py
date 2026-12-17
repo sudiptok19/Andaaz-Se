@@ -90,3 +90,14 @@ def reconciled_key(job_id: str) -> str:
 
 def estimates_key(job_id: str) -> str:
     return f"jobs/{job_id}/estimates.json"
+
+
+# ---- Phase 8: hardening
+FAILED_TAG_KEY = "andaaz-status"  # failed jobs' videos get this tag; a lifecycle rule deletes them
+FAILED_TAG_VALUE = "failed"
+SWEEP_MAX_NUDGES = 2  # times the sweeper restarts a stuck step before failing the job
+SWEEP_QUEUED_AFTER = 5 * 60  # seconds in a stage before the sweeper looks at it
+SWEEP_TRANSCRIBE_CHECK_AFTER = 3 * 60
+SWEEP_TRANSCRIBE_GIVE_UP_AFTER = 75 * 60  # Transcribe handles <= 1 h audio; our clips are <= 10 min
+SWEEP_VIDEO_GIVE_UP_AFTER = 10 * 60
+SWEEP_STEP_STALE_AFTER = 330  # a claimed step older than the Lambda timeout (+30 s) is dead

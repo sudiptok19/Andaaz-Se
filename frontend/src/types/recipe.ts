@@ -168,6 +168,10 @@ export interface Recipe {
   /** Short-lived signed URL, issued on read. Never stored. */
   sourceVideoUrl: string | null
   reviewRequired: boolean
+  /** Why the family should check this recipe, in plain words (e.g. "the steps were drafted from the video timeline"). */
+  reviewReasons?: string[]
+  /** A sample recipe seeded for demos, not made from a family's video. */
+  isSample?: boolean
 }
 
 export interface RecipeSummary {
@@ -179,4 +183,5 @@ export interface RecipeSummary {
   ingredientCount: number
   stepCount: number
   reviewRequired: boolean
+  isSample?: boolean
 }

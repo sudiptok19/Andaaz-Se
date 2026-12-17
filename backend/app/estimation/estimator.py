@@ -44,7 +44,9 @@ def _display_name(canonical: str) -> str:
     return canonical[:1].upper() + canonical[1:] if canonical else "Unknown ingredient"
 
 
-def _count_unit(canonical: str, n: float) -> str:
+def _count_unit(canonical: str, n: float, spoken_unit: str | None = None) -> str:
+    if spoken_unit and spoken_unit != "piece":  # the cook named the piece: "chaar kaliyan" -> cloves
+        return spoken_unit if n == 1 else PLURAL.get(spoken_unit, spoken_unit + "s")
     base = canonical.split(" ")[-1] if canonical else "piece"
     if n == 1:
         return base
@@ -90,6 +92,8 @@ def _cue_count(cue: str) -> float | None:
 
 def _mass_or_volume(canonical: str, vol: tuple[float, float]) -> tuple[float, float, str, list[str], str | None]:
     density = reference.lookup_density_reference(canonical)
+    if density is not None and density.get("liquid"):
+        return vol[0], vol[1], "ml", [], None  # liquids are measured by volume; grams would add nothing
     if density is None:
         return vol[0], vol[1], "ml", [f"no verified weight-per-volume figure for {canonical}, so this is shown by volume"], None
     return (
@@ -157,7 +161,7 @@ def estimate_quantity(event: dict[str, Any], calibrations: list[dict[str, Any]])
             quantityStatus="stated",
             minQuantity=amount["min"],
             maxQuantity=amount["max"],
-            unit=_count_unit(canonical, amount["max"]),
+            unit=_count_unit(canonical, amount["max"], q.get("unit")),
             confidence="high",
             method="stated_count",
         )

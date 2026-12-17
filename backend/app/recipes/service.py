@@ -57,6 +57,8 @@ def to_public(item: dict[str, Any], video_url: str | None) -> dict[str, Any]:
         "kitchenQuotes": item.get("kitchenQuotes", []),
         "sourceVideoUrl": video_url,
         "reviewRequired": bool(item.get("reviewRequired", False)),
+        "reviewReasons": item.get("reviewReasons", []),
+        "isSample": bool(item.get("isSample", False)),
     }
 
 
@@ -93,19 +95,40 @@ def list_recipes(owner_id: str) -> list[dict[str, Any]]:
                 "ingredientCount": len(item.get("ingredients", [])),
                 "stepCount": len(item.get("steps", [])),
                 "reviewRequired": bool(item.get("reviewRequired", False)),
+                "isSample": bool(item.get("isSample", False)),
             }
         )
     return out
 
 
+def _delete_prefix(prefix: str) -> int:
+    s3 = aws.s3()
+    deleted = 0
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=config.BUCKET_NAME, Prefix=prefix):
+        keys = [{"Key": o["Key"]} for o in page.get("Contents", [])]
+        if keys:
+            s3.delete_objects(Bucket=config.BUCKET_NAME, Delete={"Objects": keys, "Quiet": True})
+            deleted += len(keys)
+    return deleted
+
+
 def delete_recipe(owner_id: str, recipe_id: str) -> None:
-    """Deletes the recipe record and its source video. Idempotent for the owner."""
+    """
+    Deletes the recipe and everything made from the family's video: the video itself, the
+    transcript, video notes and intermediate files, and the job record. Idempotent for the owner.
+    """
     try:
         item = _get_owned(owner_id, recipe_id)
     except ApiError:
         # Already gone (or never theirs): report success without revealing which.
         return
+    job_id = item.get("jobId")
     if item.get("sourceVideoS3Key"):
         aws.s3().delete_object(Bucket=config.BUCKET_NAME, Key=item["sourceVideoS3Key"])
+    files = 0
+    if job_id:
+        for prefix in (f"uploads/{job_id}/", f"jobs/{job_id}/", f"work/{job_id}/"):
+            files += _delete_prefix(prefix)
+        aws.table().delete_item(Key={"PK": f"JOB#{job_id}"})
     aws.table().delete_item(Key={"PK": recipe_pk(recipe_id)})
-    log.info("recipe deleted", extra={"recipeId": recipe_id})
+    log.info("recipe deleted", extra={"recipeId": recipe_id, "filesDeleted": files})
