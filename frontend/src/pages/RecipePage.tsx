@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router'
-import { Minus, Play, Plus, Printer, Quote } from 'lucide-react'
+import { useParams, useSearchParams } from 'react-router'
+import { ChefHat, Minus, Play, Plus, Printer, Quote } from 'lucide-react'
 import { Button, ButtonLink } from '../components/brutalist/Button'
 import { Dialog } from '../components/brutalist/Dialog'
 import { DishArt } from '../components/brutalist/DishArt'
@@ -71,7 +71,13 @@ function ServingsControl({ base, value, onChange }: { base: number; value: numbe
 }
 
 function RecipeView({ recipe }: { recipe: Recipe }) {
-  const [servings, setServings] = useState(recipe.servings ?? 1)
+  // Cook mode hands the chosen servings back in the address, so leaving it keeps the same amounts.
+  const [params] = useSearchParams()
+  const [servings, setServings] = useState(() => {
+    const asked = Number(params.get('servings'))
+    return recipe.servings && asked > 0 && asked <= recipe.servings * 4 ? asked : (recipe.servings ?? 1)
+  })
+  const cookHref = `/recipes/${recipe.recipeId}/cook${recipe.servings && servings !== recipe.servings ? `?servings=${servings}` : ''}`
   const [openIng, setOpenIng] = useState<Ingredient | null>(null)
   const [moment, setMoment] = useState<Moment | null>(null)
   const scale = recipe.servings ? servings / recipe.servings : 1
@@ -113,10 +119,15 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
             </div>
           </dl>
 
-          <div className="flex flex-col gap-3 sm:flex-row print:hidden">
+          <div className="flex flex-col flex-wrap gap-3 sm:flex-row print:hidden">
+            {recipe.steps.length > 0 && (
+              <ButtonLink to={cookHref} variant="primary" size="lg" icon={<ChefHat aria-hidden size={20} />}>
+                Start cooking
+              </ButtonLink>
+            )}
             {!(recipe.isSample && !recipe.sourceVideoUrl) && (
               <Button
-                variant="primary"
+                variant="secondary"
                 size="lg"
                 icon={<Play aria-hidden size={20} />}
                 onClick={() => setMoment({ title: 'Full recording', startMs: 0 })}

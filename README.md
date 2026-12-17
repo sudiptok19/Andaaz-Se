@@ -44,6 +44,13 @@ Built for the WeMakeDevs × AWS **Winter Hacks** (Dec 17–20, 2026).
    fails, steps are drafted from the timeline instead and the recipe is flagged for a check.
 6. **Keep it.** Recipes are saved in a private cookbook with the original video (short-lived signed links only).
    Every ingredient shows the cook's own words, the method, the confidence and a "watch this moment" link.
+7. **Cook from it.** Cook mode fills the screen for the kitchen:
+   - It starts with a "gather these first" checklist, with amounts for the servings you picked.
+   - Then it shows one big step at a time, looping the stretch of the family's video where that step happens.
+   - The cook's quote and the ingredients for that step sit underneath.
+   - Move on by tapping anywhere (right side for next, left for back), with the arrow keys, or with your voice:
+     "next", "back", "repeat", or "aage", "peeche", "dobara".
+   - The screen stays awake where the browser allows it, and your place survives a reload.
 
 ## Screens
 
@@ -195,6 +202,8 @@ It is labelled "Sample" in the app. `--remove` deletes it.
 - Deleting a recipe removes its video, transcript, analysis files and job record. Failed jobs' videos expire
   after 7 days.
 - IAM is per function and scoped to this stack's table, bucket prefixes and Amazon Nova models.
+- Cook mode's voice commands are off until you tap the microphone. They use the browser's own speech service,
+  which in Chrome sends the audio to Google; the app says so while it listens. Only short commands are acted on.
 
 ## Known limitations
 
@@ -205,6 +214,8 @@ It is labelled "Sample" in the app. `--remove` deletes it.
 - MOV works for video analysis, but Amazon Transcribe doesn't accept it; record MP4 or WebM for speech.
 - The owner id lives in one browser; clearing site data loses access to that cookbook. There is no sign-in.
 - Only refined flour, gram flour, butter and cashews have verified weight-per-cup figures. Other dry ingredients are shown by volume.
+- Cook mode's voice commands need a browser with speech recognition (Chrome, Edge, Safari); Firefox gets tap
+  and keyboard only. Keeping the screen awake needs the Screen Wake Lock API and may be refused in battery saver.
 
 ## Credits
 

@@ -24,6 +24,12 @@ that is honest about what it knows.
   Every amount comes from a small deterministic estimator, never from the language model.
 - It writes **readable steps that cite their sources**. Code rejects any step that sneaks in an amount or
   cites something that doesn't exist.
+- **Cook mode** turns the recipe into something you cook from:
+  - one big step at a time, with the family's video looping the exact moment that step happens;
+  - a checklist of ingredients to gather first, with amounts scaled to your servings;
+  - hands-free "next / back / repeat" by voice, in English or Hindi ("aage", "peeche", "dobara"), or a tap
+    anywhere;
+  - the screen kept awake.
 - The design is a bold **neo-brutalist** look made for phones in a kitchen: big targets, no sideways scroll
   at 320 px.
 
