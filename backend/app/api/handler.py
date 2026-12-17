@@ -58,6 +58,10 @@ def get_transcript(event, owner):
     return 200, jobs.get_transcript(owner, parse_resource_id(_path(event, "jobId"), "job"))
 
 
+def get_observations(event, owner):
+    return 200, jobs.get_observations(owner, parse_resource_id(_path(event, "jobId"), "job"))
+
+
 def list_recipes(event, owner):
     return 200, {"items": recipes.list_recipes(owner)}
 
@@ -76,6 +80,7 @@ ROUTES: dict[str, Callable[[dict[str, Any], str], tuple[int, Any]]] = {
     "POST /api/jobs/{jobId}/complete": complete_job,
     "GET /api/jobs/{jobId}": get_job,
     "GET /api/jobs/{jobId}/transcript": get_transcript,
+    "GET /api/jobs/{jobId}/observations": get_observations,
     "GET /api/recipes": list_recipes,
     "GET /api/recipes/{recipeId}": get_recipe,
     "DELETE /api/recipes/{recipeId}": delete_recipe,

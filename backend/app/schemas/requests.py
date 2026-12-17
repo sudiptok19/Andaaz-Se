@@ -19,6 +19,7 @@ class CreateJobInput:
     cook_name: str | None
     language: str
     context: str | None
+    duration_ms: int | None = None
 
 
 def _optional_text(body: dict[str, Any], key: str, max_len: int) -> str | None:
@@ -61,6 +62,15 @@ def parse_create_job(body: Any) -> CreateJobInput:
     if language not in config.ALLOWED_LANGUAGES:
         raise bad_request("That spoken language isn't supported yet.", "UNSUPPORTED_LANGUAGE")
 
+    duration_ms = body.get("durationMs")
+    if duration_ms is not None:
+        # Reported by the browser; only used to sanity-check model timestamps.
+        if isinstance(duration_ms, bool) or not isinstance(duration_ms, int | float) or duration_ms < 0:
+            raise bad_request("'durationMs' must be a positive number of milliseconds.")
+        if duration_ms > config.MAX_DURATION_MS:
+            raise bad_request("Videos must be 10 minutes or shorter.", "VIDEO_TOO_LONG")
+        duration_ms = int(duration_ms)
+
     return CreateJobInput(
         file_name=file_name.strip(),
         extension=extension,
@@ -70,6 +80,7 @@ def parse_create_job(body: Any) -> CreateJobInput:
         cook_name=_optional_text(body, "cookName", config.MAX_COOK_NAME_LEN),
         language=language,
         context=_optional_text(body, "context", config.MAX_CONTEXT_LEN),
+        duration_ms=duration_ms,
     )
 
 

@@ -1,4 +1,4 @@
-import type { CreateJobResponse, Job, Recipe, RecipeSummary, Transcript } from '../types/recipe'
+import type { CreateJobResponse, Job, Recipe, RecipeSummary, Transcript, VisualObservations } from '../types/recipe'
 import { ApiError, type AndaazApi } from './contract'
 
 const OWNER_KEY = 'andaaz.ownerId'
@@ -80,6 +80,7 @@ export function createHttpApi(baseUrl: string): AndaazApi {
     completeJob: (jobId) => request<Job>('POST', `/api/jobs/${encodeURIComponent(jobId)}/complete`),
     getJob: (jobId) => request<Job>('GET', `/api/jobs/${encodeURIComponent(jobId)}`),
     getTranscript: (jobId) => request<Transcript>('GET', `/api/jobs/${encodeURIComponent(jobId)}/transcript`),
+    getObservations: (jobId) => request<VisualObservations>('GET', `/api/jobs/${encodeURIComponent(jobId)}/observations`),
     getRecipe: (recipeId) => request<Recipe>('GET', `/api/recipes/${encodeURIComponent(recipeId)}`),
     listRecipes: async () => (await request<{ items: RecipeSummary[] }>('GET', '/api/recipes')).items,
     deleteRecipe: async (recipeId) => {

@@ -51,19 +51,12 @@ def start(job_id: str) -> None:
     )
 
 
-def _after_transcription(job_id: str, segment_count: int) -> None:
-    """Advance to the next stage, or stop here while later phases are not built."""
-    if config.PIPELINE_LAST_STAGE == "TRANSCRIBING":
-        state.transition(
-            job_id,
-            ("TRANSCRIBING",),
-            "NEEDS_REVIEW",
-            set_attrs={
-                "userFacingError": f"We heard the cook ({segment_count} lines). Video analysis and recipe writing are not switched on yet.",
-            },
-        )
-    else:
-        state.transition(job_id, ("TRANSCRIBING",), "ANALYSING_VIDEO")
+def _after_transcription(job_id: str) -> None:
+    """Speech is done: wait for (or join with) the video branch, which runs in parallel."""
+    from app.pipeline import join
+
+    state.transition(job_id, ("TRANSCRIBING",), "ANALYSING_VIDEO")
+    join.try_advance(job_id)
 
 
 def on_transcribe_event(detail: dict[str, Any]) -> None:
@@ -117,7 +110,7 @@ def on_transcribe_event(detail: dict[str, Any]) -> None:
         "transcript saved",
         extra={"jobId": job_id, "segments": len(transcript["segments"]), "languages": transcript["languages"]},
     )
-    _after_transcription(job_id, len(transcript["segments"]))
+    _after_transcription(job_id)
 
 
 def load_transcript(job: dict[str, Any]) -> dict[str, Any] | None:

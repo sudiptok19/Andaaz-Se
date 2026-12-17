@@ -1,4 +1,4 @@
-import type { JobStatus, Recipe, RecipeSummary, Transcript } from '../types/recipe'
+import type { JobStatus, Recipe, RecipeSummary, Transcript, VisualObservations } from '../types/recipe'
 import { DEMO_RESULT_ID, SAMPLE_RECIPES } from '../mocks/recipes'
 import { ApiError, type AndaazApi } from './contract'
 
@@ -149,6 +149,7 @@ export const mockApi: AndaazApi = {
         stage: current.stage,
         recipeId: null,
         hasTranscript: current.status === 'ANALYSING_VIDEO' || current.status === 'GENERATING_RECIPE',
+        hasObservations: current.status === 'GENERATING_RECIPE',
       }
 
     // Finished: materialise a recipe for this job once.
@@ -166,7 +167,7 @@ export const mockApi: AndaazApi = {
       }
       save(store)
     }
-    return { ...base, status: 'COMPLETED', stage: 'Recipe ready', recipeId, hasTranscript: true }
+    return { ...base, status: 'COMPLETED', stage: 'Recipe ready', recipeId, hasTranscript: true, hasObservations: true }
   },
 
   async getTranscript(jobId) {
@@ -193,6 +194,32 @@ export const mockApi: AndaazApi = {
       segments,
     }
     return transcript
+  },
+
+  async getObservations(jobId) {
+    await delay(200)
+    const template = SAMPLE_RECIPES.find((r) => r.recipeId === DEMO_RESULT_ID)!
+    const seen = template.ingredients.flatMap((i) =>
+      i.evidenceRefs.filter((e) => e.type === 'video').map((e) => ({ ingredient: i.displayName, e })),
+    )
+    const observations = seen
+      .sort((a, b) => a.e.startMs - b.e.startMs)
+      .map(({ ingredient, e }, n) => ({
+        observationId: `visual-${String(n + 1).padStart(3, '0')}`,
+        timestampMs: e.startMs,
+        endMs: e.startMs + 4000,
+        ingredientCandidates: [ingredient],
+        action: 'added_to_pot',
+        actionDescription: e.excerpt,
+        utensil: null,
+        container: null,
+        visibleQuantityCue: null,
+        occlusion: 'partial' as const,
+        limitations: ['no reliable mass measurement from video'],
+        source: 'nova_video_analysis' as const,
+      }))
+    const result: VisualObservations = { jobId, model: 'mock', observations, overallNotes: '', droppedCount: 0 }
+    return result
   },
 
   async getRecipe(recipeId) {

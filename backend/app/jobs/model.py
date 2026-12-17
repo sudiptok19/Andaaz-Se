@@ -43,5 +43,7 @@ def to_public(item: dict[str, Any]) -> dict[str, Any]:
         "error": item.get("userFacingError") if status in ("FAILED", "NEEDS_REVIEW") else None,
         "failedStage": item.get("failedStage"),
         "hasTranscript": bool(item.get("transcriptS3Key")),
+        "hasObservations": bool(item.get("visualObservationsS3Key")),
+        "speechOnly": bool(item.get("speechOnly", False)),
         "title": item.get("title"),
     }

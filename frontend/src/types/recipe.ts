@@ -28,6 +28,10 @@ export interface Job {
   failedStage?: JobStatus | null
   /** True once speech has been transcribed (GET /api/jobs/{jobId}/transcript). */
   hasTranscript?: boolean
+  /** True once the video has been analysed (GET /api/jobs/{jobId}/observations). */
+  hasObservations?: boolean
+  /** True when video analysis failed and the recipe relies on speech alone. */
+  speechOnly?: boolean
   title?: string | null
 }
 
@@ -51,6 +55,31 @@ export interface Transcript {
   segments: SpeechEvent[]
 }
 
+/** One visible cooking moment, as Nova described it (playbook §4.3). Never contains measurements. */
+export interface VisualObservation {
+  observationId: string
+  timestampMs: number
+  endMs: number
+  ingredientCandidates: string[]
+  action: string
+  actionDescription: string
+  utensil: string | null
+  container: string | null
+  /** Quantity in words only ("two hand transfers"), never grams or ml. */
+  visibleQuantityCue: string | null
+  occlusion: 'none' | 'partial' | 'heavy'
+  limitations: string[]
+  source: 'nova_video_analysis'
+}
+
+export interface VisualObservations {
+  jobId: string
+  model: string
+  observations: VisualObservation[]
+  overallNotes: string
+  droppedCount: number
+}
+
 export interface CreateJobRequest {
   fileName: string
   mimeType: string
@@ -60,6 +89,8 @@ export interface CreateJobRequest {
   /** Transcribe language code, or "auto". */
   language: string
   context?: string
+  /** Video length read by the browser; used to sanity-check model timestamps. */
+  durationMs?: number
 }
 
 export interface CreateJobResponse {

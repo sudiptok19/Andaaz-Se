@@ -1,4 +1,4 @@
-"""How the API hands a queued job to the pipeline: an async Lambda invoke."""
+"""How the API hands a queued job to the pipeline: async Lambda invokes, one per branch."""
 
 import json
 import logging
@@ -11,10 +11,12 @@ log = logging.getLogger(__name__)
 
 
 def start_pipeline(job_id: str) -> None:
-    """Fire-and-forget. The pipeline Lambda owns the job from QUEUED onwards."""
-    boto3.client("lambda", region_name=config.AWS_REGION).invoke(
-        FunctionName=config.PIPELINE_FUNCTION_NAME,
-        InvocationType="Event",
-        Payload=json.dumps({"action": "start", "jobId": job_id}).encode(),
-    )
+    """Fire-and-forget. Speech and video branches run in parallel and join later."""
+    client = boto3.client("lambda", region_name=config.AWS_REGION)
+    for action in ("start", "analyse_video"):
+        client.invoke(
+            FunctionName=config.PIPELINE_FUNCTION_NAME,
+            InvocationType="Event",
+            Payload=json.dumps({"action": action, "jobId": job_id}).encode(),
+        )
     log.info("pipeline invoked", extra={"jobId": job_id})

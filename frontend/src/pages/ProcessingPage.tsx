@@ -4,6 +4,7 @@ import { ButtonLink } from '../components/brutalist/Button'
 import { LoadingBlock, Notice } from '../components/brutalist/Notice'
 import { Tag } from '../components/brutalist/Tag'
 import { StageList } from '../components/processing/StageList'
+import { ObservationsPanel } from '../components/processing/ObservationsPanel'
 import { TranscriptPanel } from '../components/processing/TranscriptPanel'
 import { useJobPolling } from '../hooks/useJobPolling'
 import type { JobStatus } from '../types/recipe'
@@ -85,7 +86,16 @@ export function ProcessingPage() {
 
       <StageList status={job.status} lastActive={job.failedStage ?? lastActive} />
 
+      {job.speechOnly && !done && (
+        <Notice title="Working from the words only">
+          We couldn’t make sense of the video this time, so the recipe will be built from what the cook said. Amounts the cook
+          didn’t say out loud will be left for you to fill in.
+        </Notice>
+      )}
+
       {job.hasTranscript && !done && <TranscriptPanel jobId={job.jobId} />}
+
+      {job.hasObservations && !done && <ObservationsPanel jobId={job.jobId} />}
 
       {error && !failed && <Notice>We lost touch with the kitchen for a moment — still trying to reconnect…</Notice>}
 

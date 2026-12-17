@@ -56,6 +56,8 @@ def create_job(owner_id: str, req: CreateJobInput) -> dict[str, Any]:
         "language": req.language,
         "ttl": int(time.time()) + config.PENDING_JOB_TTL_SECONDS,
     }
+    if req.duration_ms is not None:
+        item["durationMs"] = req.duration_ms
     for attr, value in (("title", req.title), ("cookName", req.cook_name), ("context", req.context)):
         if value:
             item[attr] = value
@@ -143,3 +145,14 @@ def get_transcript(owner_id: str, job_id: str) -> dict[str, Any]:
     if transcript is None:
         raise not_found("There is no transcript for this job yet.")
     return transcript
+
+
+def get_observations(owner_id: str, job_id: str) -> dict[str, Any]:
+    """What we saw: Nova's validated visual observations for a job (owner only)."""
+    from app.video_analysis.service import load_observations
+
+    job = _get_owned_job(owner_id, job_id)
+    observations = load_observations(job)
+    if observations is None:
+        raise not_found("There are no video observations for this job yet.")
+    return observations

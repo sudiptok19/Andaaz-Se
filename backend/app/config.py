@@ -40,6 +40,7 @@ ALLOWED_LANGUAGES = {
 MAX_TITLE_LEN = 80
 MAX_COOK_NAME_LEN = 40
 MAX_CONTEXT_LEN = 300
+MAX_DURATION_MS = 10 * 60 * 1000 + 5000  # 10 minutes, plus slack for container rounding
 
 # ---- Phase 3: processing pipeline
 PIPELINE_FUNCTION_NAME = os.environ.get("PIPELINE_FUNCTION_NAME", "")
@@ -47,7 +48,7 @@ TRANSCRIBE_JOB_PREFIX = "andaaz-"
 
 # The last stage switched on. Jobs that finish this stage stop with NEEDS_REVIEW
 # until later phases add the remaining stages.
-PIPELINE_LAST_STAGE = os.environ.get("PIPELINE_LAST_STAGE", "TRANSCRIBING")
+PIPELINE_LAST_STAGE = os.environ.get("PIPELINE_LAST_STAGE", "ANALYSING_VIDEO")
 
 
 # S3 layout:  uploads/{jobId}/source.ext   (original video, kept until deleted)
@@ -59,3 +60,18 @@ def transcribe_output_key(job_id: str) -> str:
 
 def transcript_key(job_id: str) -> str:
     return f"jobs/{job_id}/transcript.json"
+
+
+# ---- Phase 4: video branch (Amazon Bedrock / Nova)
+# Nova 2 Lite reads MP4/MOV/WebM straight from S3 (<= 1 GB), sampling ~1 frame/second.
+# In us-east-1 it is offered through the "us." cross-region inference profile.
+BEDROCK_VIDEO_MODEL_ID = os.environ.get("BEDROCK_VIDEO_MODEL_ID", "us.amazon.nova-2-lite-v1:0")
+# 2 attempts x 120 s stays inside the 300 s Lambda timeout, so a hung call is always caught.
+VIDEO_CALL_TIMEOUT_SECONDS = int(os.environ.get("VIDEO_CALL_TIMEOUT_SECONDS", "120"))
+# A RUNNING claim older than this is treated as abandoned (e.g. a Lambda timeout) and may be retried.
+VIDEO_CLAIM_STALE_SECONDS = 300  # = the pipeline Lambda timeout
+MAX_OBSERVATIONS = 40
+
+
+def visual_key(job_id: str) -> str:
+    return f"jobs/{job_id}/visual.json"

@@ -5,6 +5,7 @@ import type {
   Recipe,
   RecipeSummary,
   Transcript,
+  VisualObservations,
 } from '../types/recipe'
 
 /**
@@ -23,6 +24,7 @@ export interface AndaazApi {
   completeJob(jobId: string): Promise<Job>
   getJob(jobId: string): Promise<Job>
   getTranscript(jobId: string): Promise<Transcript>
+  getObservations(jobId: string): Promise<VisualObservations>
   getRecipe(recipeId: string): Promise<Recipe>
   listRecipes(): Promise<RecipeSummary[]>
   deleteRecipe(recipeId: string): Promise<void>

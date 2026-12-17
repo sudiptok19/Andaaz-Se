@@ -1,10 +1,12 @@
 """
-Processing pipeline Lambda. Two kinds of trigger:
+Processing pipeline Lambda. Triggers:
 
-  {"action": "start", "jobId": ...}          async invoke from the API after upload verification
-  EventBridge "Transcribe Job State Change"   when Amazon Transcribe finishes
+  {"action": "start", "jobId": ...}           async invoke from the API: start Transcribe
+  {"action": "analyse_video", "jobId": ...}   async invoke from the API: Nova video branch (runs in parallel)
+  EventBridge "Transcribe Job State Change"    when Amazon Transcribe finishes
 
-Unexpected errors mark the job FAILED (with a safe message) instead of leaving it stuck.
+Unexpected errors never leave a job stuck: a speech-branch error fails the job;
+a video-branch error marks only the video as failed so the recipe can go speech-only.
 """
 
 import logging
@@ -12,6 +14,7 @@ from typing import Any
 
 from app.jobs import state
 from app.transcription import service as transcription
+from app.video_analysis import service as video
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
@@ -20,31 +23,38 @@ ACTIVE = ("QUEUED", "TRANSCRIBING", "ANALYSING_VIDEO", "GENERATING_RECIPE")
 
 
 def _job_id_of(event: dict[str, Any]) -> str | None:
-    if event.get("action") == "start":
+    if event.get("action") in ("start", "analyse_video"):
         return event.get("jobId")
     name = (event.get("detail") or {}).get("TranscriptionJobName", "")
     return transcription.job_id_from_transcribe_name(name)
 
 
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
+    action = event.get("action")
     job_id = _job_id_of(event)
     try:
-        if event.get("action") == "start" and job_id:
+        if action == "start" and job_id:
             transcription.start(job_id)
+        elif action == "analyse_video" and job_id:
+            video.analyse(job_id)
         elif event.get("source") == "aws.transcribe":
             transcription.on_transcribe_event(event.get("detail") or {})
         else:
             log.warning("unrecognised event", extra={"keys": sorted(event.keys())})
     except Exception:
-        log.exception("pipeline step failed", extra={"jobId": job_id})
-        if job_id:
-            job = state.load(job_id)
-            if job and job["status"] in ACTIVE:
-                state.fail(
-                    job_id,
-                    ACTIVE,
-                    "PIPELINE_ERROR",
-                    "Something went wrong while making this recipe. Please upload the video again.",
-                    failed_stage=job["status"] if job["status"] != "QUEUED" else "TRANSCRIBING",
-                )
+        log.exception("pipeline step failed", extra={"jobId": job_id, "action": action})
+        if not job_id:
+            return {"ok": False}
+        if action == "analyse_video":
+            video.mark_failed(job_id, "VIDEO_PIPELINE_ERROR")
+            return {"ok": False}
+        job = state.load(job_id)
+        if job and job["status"] in ACTIVE:
+            state.fail(
+                job_id,
+                ACTIVE,
+                "PIPELINE_ERROR",
+                "Something went wrong while making this recipe. Please upload the video again.",
+                failed_stage=job["status"] if job["status"] != "QUEUED" else "TRANSCRIBING",
+            )
     return {"ok": True}

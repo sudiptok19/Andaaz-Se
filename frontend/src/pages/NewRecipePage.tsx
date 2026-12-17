@@ -104,6 +104,7 @@ export function NewRecipePage() {
         cookName,
         language,
         context,
+        ...(durationMs != null ? { durationMs: Math.round(durationMs) } : {}),
       })
       await api.uploadVideo(target, file, (loaded, total) => setPhase({ kind: 'uploading', loaded, total }), controller.signal)
       setPhase({ kind: 'finishing' })

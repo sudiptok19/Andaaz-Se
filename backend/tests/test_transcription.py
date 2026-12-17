@@ -194,7 +194,7 @@ class TestPipeline:
         assert item["status"] == "TRANSCRIBING"
         assert item["transcribeJobName"] == f"andaaz-{job_id}"
 
-    def test_completed_event_saves_transcript_and_stops_for_review(self, call, owner, fake_transcribe):
+    def test_completed_event_saves_transcript_and_waits_for_video(self, call, owner, fake_transcribe):
         job_id = _create_queued_job(call, owner)
         pipeline.lambda_handler({"action": "start", "jobId": job_id}, None)
         raw = {
@@ -211,10 +211,10 @@ class TestPipeline:
         pipeline.lambda_handler(_transcribe_event(job_id), None)  # duplicate delivery is ignored
 
         item = _item(job_id)
-        assert item["status"] == "NEEDS_REVIEW"
+        assert item["status"] == "ANALYSING_VIDEO"  # joins with the video branch (Phase 4)
         assert item["speechSegmentCount"] == 1
         _, job = call("GET /api/jobs/{jobId}", owner, path={"jobId": job_id})
-        assert job["hasTranscript"] is True and "1 lines" in job["error"]
+        assert job["hasTranscript"] is True
 
         status, transcript = call("GET /api/jobs/{jobId}/transcript", owner, path={"jobId": job_id})
         assert status == 200
